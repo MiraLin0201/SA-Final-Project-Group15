@@ -1,0 +1,2622 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>國立臺北護理健康大學 · 智慧校園學習整合平台 | NTUNHS Smart Campus</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons, Chart.js & SheetJS -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    // 每次進入網頁均預設淺色模式，不套用上一次的深色設定。
+    document.documentElement.classList.remove('dark');
+    document.documentElement.setAttribute('data-theme', 'light');
+
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            estateIvory: '#FBF9F5',
+            champagneCream: '#F4EFE6',
+            espresso: '#231F20',
+            taupeMuted: '#686058',
+            antiqueGold: '#A68A5B',
+            antiqueGoldDark: '#8B7145',
+            antiqueGoldLight: '#D8C8AE',
+            botanicalSage: '#4E6354',
+            botanicalSageDark: '#3B4D40',
+            burgundyAlert: '#8C3B3B',
+            hairline: '#E4DDD1',
+            darkBg: '#09090B',
+            darkCard: '#18181B',
+            darkSurface: '#27272A',
+            darkBorder: '#3F3F46'
+          },
+          fontFamily: {
+            garamond: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            serif: ['"Noto Serif TC"', 'Georgia', 'serif'],
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          },
+          boxShadow: {
+            estate: '0 12px 32px -12px rgba(35, 31, 32, 0.08)',
+            estateHover: '0 18px 40px -14px rgba(166, 138, 91, 0.22)',
+            drawer: '-16px 0 48px -12px rgba(35, 31, 32, 0.18)'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .linen-surface {
+      background-image:
+        linear-gradient(to right, rgba(166, 138, 91, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(166, 138, 91, 0.03) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    .estate-double-frame {
+      position: relative;
+      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+    }
+    .estate-double-frame::after {
+      content: '';
+      position: absolute;
+      inset: 6px;
+      border: 1px solid rgba(166, 138, 91, 0.24);
+      border-radius: 0.75rem;
+      pointer-events: none;
+      transition: border-color 0.35s ease;
+    }
+    .estate-double-frame:hover {
+      transform: translateY(-4px);
+      border-color: #A68A5B;
+      box-shadow: 0 18px 40px -14px rgba(166, 138, 91, 0.22);
+    }
+    .estate-double-frame:hover::after {
+      border-color: rgba(166, 138, 91, 0.55);
+    }
+
+    .estate-img-zoom {
+      transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .estate-double-frame:hover .estate-img-zoom {
+      transform: scale(1.05);
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .drawer-backdrop { transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+    .drawer-panel { transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
+
+    @keyframes floatIn {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-anim { animation: floatIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    /* 趨勢折線圖由左至右展開遮罩動畫 */
+    @keyframes sweepRevealLeftToRight {
+      0% { clip-path: inset(0 100% 0 0); opacity: 0.45; }
+      100% { clip-path: inset(0 0 0 0); opacity: 1; }
+    }
+    .chart-sweep-anim {
+      animation: sweepRevealLeftToRight 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* ===================================================================== */
+    /* 原始完整開場動畫特效 (Opening Sequence CSS)                            */
+    /* ===================================================================== */
+    .a-splash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      font-family: Inter, "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      line-height: normal;
+      --bg: #f8f9f5;
+      --mint: #087650;
+      z-index: 1000 !important;
+      background: #080d0b;
+      overflow: hidden;
+      visibility: hidden;
+      opacity: 0;
+      isolation: isolate;
+    }
+    .a-splash img {
+      position: fixed;
+      height: auto;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 0 22px #80e4b51c);
+      width: clamp(94px, 11vw, 138px);
+      opacity: 0;
+      z-index: 3;
+    }
+    .a-skip {
+      position: fixed;
+      bottom: 25px;
+      right: 26px;
+      color: #829a8a;
+      border: 1px solid #25352a;
+      background: #0b130e;
+      border-radius: 99px;
+      padding: 9px 15px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: opacity .2s;
+      font-family: Inter, "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      line-height: normal;
+      z-index: 1001 !important;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .a-skip[hidden] { display: none; }
+    .a-intro-running > :not(.a-splash):not(.a-skip):not(script):not(style) {
+      animation: a-homeSequence 5.5s both;
+    }
+    .a-intro-running { overflow: hidden; }
+    .a-intro-running .a-splash { animation: a-splashOut 5.5s both; pointer-events: auto; }
+    .a-intro-running .a-splash img { animation: a-logoSequence 1.75s both; }
+    .a-intro-center-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #9df5c7;
+      box-shadow: 0 0 23px #75edaa;
+      transform: translate(-50%, -50%);
+      opacity: 0;
+      z-index: 4;
+    }
+    .a-intro-running .a-intro-center-dot { animation: a-dotSequence 1.04s 1.24s both; }
+    .a-intro-lockup {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: max-content;
+      max-width: calc(100% - 36px);
+      text-align: left;
+      z-index: 2;
+    }
+    .a-intro-school, .a-intro-title {
+      position: relative;
+      width: max-content;
+      white-space: nowrap;
+      clip-path: inset(0 100% 0 0);
+      line-height: 1.35;
+    }
+    .a-intro-school {
+      font-size: clamp(16px, 3.35vw, 40px);
+      font-weight: 500;
+      letter-spacing: .025em;
+      color: #b8d3c3;
+    }
+    .a-intro-title {
+      font-size: clamp(40px, 8vw, 94px);
+      font-weight: 750;
+      letter-spacing: -.045em;
+      margin-top: 9px;
+      color: #f2fff7;
+    }
+    .a-intro-running .a-intro-school { animation: a-revealText .76s 2.08s steps(10, end) both; }
+    .a-intro-running .a-intro-title { animation: a-revealText .84s 2.98s steps(6, end) both; }
+    .a-intro-school i, .a-intro-title i {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      width: 8px;
+      height: 8px;
+      background: #9df5c7;
+      box-shadow: 0 0 18px #80e4b5;
+      border-radius: 50%;
+      opacity: 0;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .a-intro-running .a-intro-school i { animation: a-textDot .76s 2.08s steps(10, end) both; }
+    .a-intro-running .a-intro-title i { animation: a-textDot .84s 2.98s steps(6, end) both; }
+    .a-intro-en {
+      font-size: 10px;
+      letter-spacing: .3em;
+      color: #80e4b5;
+      margin-top: 18px;
+      opacity: 0;
+    }
+    .a-intro-running .a-intro-en { animation: a-fadeIn .5s 3.78s both; }
+    .a-intro-ring {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 150px;
+      height: 150px;
+      border: 1px solid #80e4b5;
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scale(.3);
+      opacity: 0;
+    }
+    .a-intro-running .a-intro-ring { animation: a-ringPulse .85s 1.35s both; }
+    .a-intro-index {
+      position: absolute;
+      top: 30px;
+      left: clamp(20px, 5vw, 80px);
+      letter-spacing: .2em;
+      color: #668f77;
+      font-size: 10px;
+      opacity: 0;
+    }
+    .a-intro-index span { color: #80e4b5; }
+    .a-intro-running .a-intro-index { animation: a-fadeIn .5s .15s both; }
+    .a-intro-running .a-skip { animation: a-skipSequence 5.5s both; pointer-events: auto; }
+
+    @keyframes a-logoSequence {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.73); filter: blur(7px); }
+      25%, 67% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: blur(0); }
+      94% { opacity: 1; transform: translate(-50%, -50%) scale(.07) rotate(-14deg); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(.015) rotate(-14deg); }
+    }
+    @keyframes a-dotSequence {
+      0%, 25% { opacity: 0; transform: translate(-50%, -50%) scale(.15); }
+      46% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      86% { opacity: 1; transform: translate(-50%, -50%) translateX(-130px) scale(.75); }
+      100% { opacity: 0; transform: translate(-50%, -50%) translateX(-160px) scale(.2); }
+    }
+    @keyframes a-ringPulse {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.2); }
+      20% { opacity: .6; }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); }
+    }
+    @keyframes a-revealText {
+      from { clip-path: inset(0 100% 0 0); }
+      to { clip-path: inset(0 0 0 0); }
+    }
+    @keyframes a-textDot {
+      0% { left: 0; opacity: 1; }
+      95% { opacity: 1; }
+      100% { left: 100%; opacity: 0; }
+    }
+    @keyframes a-fadeIn {
+      from { opacity: 0; transform: translateY(7px); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes a-splashOut {
+      0%, 78% { visibility: visible; opacity: 1; transform: translateY(0); }
+      99% { visibility: visible; opacity: 0; transform: translateY(-6%); }
+      100% { visibility: hidden; opacity: 0; transform: translateY(-6%); }
+    }
+    @keyframes a-skipSequence {
+      0%, 87% { visibility: visible; opacity: 1; }
+      99% { visibility: visible; opacity: 0; }
+      100% { visibility: hidden; opacity: 0; }
+    }
+    @keyframes a-homeSequence {
+      0%, 77% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+    @media (max-width: 600px) {
+      .a-intro-index { top: 22px; }
+      .a-intro-title { font-size: clamp(38px, 10.3vw, 61px); }
+    }
+    :root:not([data-theme="dark"]) .a-splash { background: #f8f9f5; }
+    :root:not([data-theme="dark"]) .a-intro-school { color: #586d62; }
+    :root:not([data-theme="dark"]) .a-intro-title { color: #142c22; }
+    :root:not([data-theme="dark"]) .a-intro-en,
+    :root:not([data-theme="dark"]) .a-intro-index span { color: #087650; }
+    :root:not([data-theme="dark"]) .a-intro-index { color: #698478; }
+    :root:not([data-theme="dark"]) .a-intro-center-dot,
+    :root:not([data-theme="dark"]) .a-intro-school i,
+    :root:not([data-theme="dark"]) .a-intro-title i { background: #087b55; box-shadow: 0 0 18px #087b5555; }
+    :root:not([data-theme="dark"]) .a-intro-ring { border-color: #087b55; }
+    :root:not([data-theme="dark"]) .a-skip { color: #527564; background: #fff; border-color: #d8e5dd; }
+    :root:not([data-theme="dark"]) .a-splash img { filter: brightness(.62) saturate(1.27); }
+
+    @media print {
+      body:has(#timetable-drawer:not(.hidden)) * { visibility: hidden; }
+      body:has(#timetable-drawer:not(.hidden)) #timetable-print-zone,
+      body:has(#timetable-drawer:not(.hidden)) #timetable-print-zone * { visibility: visible; }
+      body:has(#timetable-drawer:not(.hidden)) #timetable-print-zone {
+        position: fixed !important; inset: 0 !important; width: 100% !important; max-width: 100% !important;
+        height: auto !important; background: #FFFFFF !important; color: #141413 !important;
+        padding: 20px !important; overflow: visible !important; display: block !important; box-shadow: none !important;
+      }
+      #timetable-drawer .no-print { display: none !important; }
+    }
+    /* 深色模式限定：高端極簡黑白（僅調整色彩） */
+    @media screen {
+      html.dark {
+        color-scheme: dark;
+        --mono-accent: #FAFAFA;
+        --mono-accent-hover: #E4E4E7;
+        --mono-text: #FAFAFA;
+        --mono-muted: #A1A1AA;
+        --mono-ink: #09090B;
+      }
+      html.dark body.linen-surface {
+        background-image: linear-gradient(to right, rgba(161, 161, 170, 0.025) 1px, transparent 1px),
+                          linear-gradient(to bottom, rgba(161, 161, 170, 0.025) 1px, transparent 1px);
+      }
+      html.dark [class~="dark:text-champagneCream"] { color: var(--mono-text); }
+      html.dark [class~="dark:text-champagneCream/90"] { color: rgba(250, 250, 250, 0.90); }
+      html.dark [class~="text-taupeMuted"],
+      html.dark [class~="dark:text-antiqueGoldLight"],
+      html.dark [class~="dark:text-antiqueGoldLight/80"] { color: var(--mono-muted); }
+      html.dark [class~="text-antiqueGold"],
+      html.dark [class~="text-antiqueGoldDark"],
+      html.dark [class~="text-antiqueGoldLight"] { color: var(--mono-accent); }
+      html.dark [class~="dark:text-antiqueGoldLight"][class~="bg-antiqueGold/15"] { color: var(--mono-accent); }
+      html.dark [class~="bg-antiqueGold"],
+      html.dark [class~="dark:bg-antiqueGold"] { background-color: var(--mono-accent); }
+      html.dark [class~="bg-antiqueGold/15"] { background-color: rgba(250, 250, 250, 0.15); }
+      html.dark [class~="bg-antiqueGold/50"] { background-color: rgba(250, 250, 250, 0.50); }
+      html.dark [class~="bg-taupeMuted/40"] { background-color: rgba(161, 161, 170, 0.25); }
+      html.dark [class~="bg-espresso"]:not([class~="dark:bg-antiqueGold"]):not([class~="dark:bg-darkSurface"]) { background-color: #3F3F46; }
+      html.dark [class~="bg-antiqueGold"][class~="text-white"],
+      html.dark [class~="dark:bg-antiqueGold"][class~="text-white"],
+      html.dark button[onclick="switchTrendMetric('rating')"][class~="text-white"] { color: var(--mono-ink); }
+      html.dark [class~="hover:bg-antiqueGold"]:hover,
+      html.dark [class~="hover:bg-antiqueGoldDark"]:hover { background-color: var(--mono-accent-hover); color: var(--mono-ink); }
+      html.dark [class~="hover:bg-antiqueGold"]:hover [class~="group-hover:text-white"] { color: var(--mono-ink); }
+      html.dark [class~="hover:text-espresso"]:hover,
+      html.dark [class~="dark:hover:text-white"]:hover { color: var(--mono-text); }
+      html.dark .group:hover [class~="group-hover:text-antiqueGold"] { color: var(--mono-accent); }
+      html.dark [class~="border-antiqueGold"] { border-color: var(--mono-accent); }
+      html.dark [class~="border-antiqueGold/20"] { border-color: rgba(161, 161, 170, 0.14); }
+      html.dark [class~="border-antiqueGold/30"],
+      html.dark [class~="border-antiqueGold/35"] { border-color: #3F3F46; }
+      html.dark [class~="border-antiqueGold/40"],
+      html.dark [class~="border-antiqueGold/45"] { border-color: #3F3F46; }
+      html.dark [class~="border-antiqueGold/50"] { border-color: #52525B; }
+      html.dark [class~="border-antiqueGold/60"] { border-color: #71717A; }
+      html.dark [class~="hover:border-antiqueGold"]:hover { border-color: var(--mono-accent); }
+      html.dark .estate-double-frame::after { border-color: rgba(161, 161, 170, 0.15); }
+      html.dark .estate-double-frame:hover { border-color: var(--mono-accent); box-shadow: 0 18px 40px -14px rgba(250, 250, 250, 0.20); }
+      html.dark .estate-double-frame:hover::after { border-color: rgba(250, 250, 250, 0.40); }
+      html.dark [class~="shadow-estate"] { --tw-shadow-color: rgba(0, 0, 0, 0.24); box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.24); }
+      html.dark .estate-double-frame[class~="shadow-estate"]:hover { box-shadow: 0 18px 40px -14px rgba(250, 250, 250, 0.20); }
+      html.dark input::placeholder, html.dark textarea::placeholder,
+      html.dark [class~="placeholder:text-taupeMuted/70"]::placeholder { color: var(--mono-muted); opacity: 1; }
+      html.dark [class~="accent-antiqueGold"] { accent-color: var(--mono-accent); }
+      html.dark body::selection, html.dark body *::selection { background-color: var(--mono-accent); color: var(--mono-ink); }
+      /* 保留成功、警告等功能色的語意，提高深色背景下的對比。 */
+      html.dark [class~="text-botanicalSage"] { color: #9EB9A5; }
+      html.dark [class~="text-burgundyAlert"],
+      html.dark [class~="hover:text-burgundyAlert"]:hover { color: #E8A0A0; }
+      html.dark [class~="bg-botanicalSage/15"] { background-color: rgba(158, 185, 165, 0.15); }
+      html.dark [class~="bg-burgundyAlert/15"] { background-color: rgba(232, 160, 160, 0.15); }
+      html.dark [class~="border-botanicalSage"] { border-color: #8BAA94; }
+      html.dark [class~="from-[#D8C8AE]"] { --tw-gradient-from: #3F3F46 var(--tw-gradient-from-position); --tw-gradient-to: rgb(63 63 70 / 0) var(--tw-gradient-to-position); }
+      html.dark [class~="to-[#A68A5B]"] { --tw-gradient-to: #27272A var(--tw-gradient-to-position); }
+      html.dark [class~="text-antiqueGold"],
+      html.dark [class~="text-antiqueGoldDark"],
+      html.dark [class~="text-antiqueGoldLight"] { color: #D4D4D8; }
+      html.dark [class~="border-antiqueGold"] { border-color: #71717A; }
+      html.dark [class~="bg-antiqueGold"][class~="text-white"] [class~="text-antiqueGoldLight"] { color: var(--mono-ink); }
+      html.dark [class~="text-espresso"]:not([class~="dark:text-champagneCream"]) { color: var(--mono-text); }
+      html.dark [class~="text-espresso/90"]:not([class~="dark:text-champagneCream/90"]) { color: rgba(250,250,250,0.90); }
+      html.dark [class~="accent-[#4E6354]"] { accent-color: #D4D4D8; }
+    }
+  </style>
+<style>
+/* Campus extension: original theme tokens, no changes to existing catalogue layout */
+.cp-nav{border-bottom:1px solid #E4DDD1;background:#FBF9F5;position:relative;z-index:25}.cp-nav-inner{max-width:1280px;margin:auto;display:flex;align-items:center;gap:8px;padding:8px 24px;overflow-x:auto;scrollbar-width:thin}.cp-nav button{flex-shrink:0;display:flex;align-items:center;gap:7px;padding:10px 15px;font-size:13px;border-radius:8px;color:#686058;white-space:nowrap}.cp-nav button:hover,.cp-nav button[aria-current=page]{background:#231F20;color:#fff}.cp-nav svg,.cp-btn svg{width:16px;height:16px}.cp-hidden{display:none!important}.cp-shell{--cp-bg:#fff;--cp-sub:#F4EFE6;--cp-border:#E4DDD1;--cp-ink:#231F20;--cp-muted:#686058;--cp-accent:#8B7145;max-width:1280px;margin:0 auto;width:100%;padding:32px 24px 48px;flex:1;color:var(--cp-ink)}.dark .cp-shell{--cp-bg:#18181B;--cp-sub:#27272A;--cp-border:#3F3F46;--cp-ink:#FAFAFA;--cp-muted:#A1A1AA;--cp-accent:#D4D4D8}.dark .cp-nav{background:#09090B;border-color:#3F3F46}.dark .cp-nav button{color:#A1A1AA}.dark .cp-nav button:hover,.dark .cp-nav button[aria-current=page]{background:#FAFAFA;color:#09090B}.cp-kicker{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.19em;color:var(--cp-accent);text-transform:uppercase}.cp-title{font-family:'Noto Serif TC',serif;font-size:clamp(24px,3.4vw,38px);font-weight:700;line-height:1.4;margin:7px 0}.cp-muted{color:var(--cp-muted);font-size:12px;line-height:1.7}.cp-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}.cp-note{border:1px solid var(--cp-border);background:var(--cp-sub);border-radius:10px;padding:11px 15px;font-size:12px;line-height:1.6;margin-bottom:18px;color:var(--cp-muted)}.cp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}.cp-grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}.cp-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}.cp-card{background:var(--cp-bg);border:1px solid var(--cp-border);border-radius:15px;padding:20px;min-width:0;box-shadow:0 10px 25px -22px #0005}.cp-card h3{font-size:16px;font-weight:700;margin:0 0 12px;display:flex;align-items:center;gap:9px}.cp-card h3 svg{width:18px;height:18px;color:var(--cp-accent)}.cp-stat{font-family:'Cormorant Garamond',serif;font-size:40px;line-height:1.1;font-weight:700;margin:8px 0}.cp-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--cp-border);min-width:0}.cp-row:last-child{border-bottom:0}.cp-grow{flex:1;min-width:0;overflow-wrap:anywhere}.cp-label{font-size:13px;font-weight:600;line-height:1.55}.cp-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--cp-bg,#fff);color:var(--cp-ink,#231F20);border:1px solid var(--cp-border,#E4DDD1);border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}.cp-btn:hover{border-color:var(--cp-accent,#8B7145);background:var(--cp-sub,#F4EFE6)}.cp-btn.primary{background:#231F20;color:white;border-color:#231F20}.dark .cp-btn.primary{background:#FAFAFA;color:#09090B;border-color:#FAFAFA}.dark .cp-btn:not(.primary){background:#18181B;color:#FAFAFA;border-color:#3F3F46}.cp-btn:disabled{opacity:.45;cursor:not-allowed}.cp-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.cp-input{width:100%;min-width:0;background:var(--cp-bg);color:var(--cp-ink);border:1px solid var(--cp-border);border-radius:8px;padding:10px 12px;font-size:13px;outline:none}.cp-input:focus{border-color:var(--cp-accent)}.cp-form{display:grid;gap:10px}.cp-form label{font-size:12px;color:var(--cp-muted);display:grid;gap:5px}.cp-tag{display:inline-block;font-size:10px;color:var(--cp-muted);background:var(--cp-sub);border:1px solid var(--cp-border);padding:3px 7px;border-radius:5px;white-space:nowrap}.cp-good{color:#4E6354}.dark .cp-good{color:#9EB9A5}.cp-alert{color:#8C3B3B}.dark .cp-alert{color:#E8A0A0}.cp-progress{height:7px;background:var(--cp-sub);border-radius:8px;overflow:hidden;margin-top:7px}.cp-progress>span{display:block;background:#4E6354;height:100%}.dark .cp-progress>span{background:#A1A1AA}.cp-tablewrap{overflow-x:auto}.cp-table{width:100%;border-collapse:collapse;min-width:510px;font-size:12px}.cp-table th,.cp-table td{border:1px solid var(--cp-border);padding:9px;text-align:left;vertical-align:top}.cp-table th{background:var(--cp-sub);color:var(--cp-muted)}.cp-table td button{white-space:normal;text-align:left;width:100%;height:100%}.cp-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cp-cal-day{min-height:83px;border:1px solid var(--cp-border);border-radius:7px;padding:5px;font-size:11px;text-align:left;overflow:hidden;background:var(--cp-bg)}.cp-cal-day:hover{border-color:var(--cp-accent)}.cp-cal-day.selected{outline:2px solid var(--cp-accent);outline-offset:-2px}.cp-cal-day.today{background:var(--cp-sub)}.cp-cal-event{display:block;margin-top:3px;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--cp-accent)}.cp-empty{padding:24px 8px;text-align:center;color:var(--cp-muted);font-size:13px}.cp-quick{width:100%;text-align:left;display:flex;align-items:center;gap:12px}.cp-quick svg{width:25px;height:25px;color:var(--cp-accent);flex-shrink:0}.cp-quick:hover{border-color:var(--cp-accent)}.cp-unread{width:7px;height:7px;border-radius:50%;background:#A68A5B;flex-shrink:0}.cp-book{display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid var(--cp-border,#E4DDD1)}.cp-book:last-child{border:0}.cp-book>svg{width:28px;height:28px;color:var(--cp-accent,#8B7145)}.cp-service-icon{color:var(--cp-accent);width:28px;height:28px;margin-bottom:12px}.cp-pills{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:15px}.cp-pills .active{background:#231F20;color:#fff}.dark .cp-pills .active{background:#FAFAFA;color:#09090B}.cp-book .cp-actions{justify-content:flex-end}.cp-inline{--cp-bg:#fff;--cp-sub:#F4EFE6;--cp-border:#E4DDD1;--cp-muted:#686058;--cp-accent:#8B7145;--cp-ink:#231F20}.dark .cp-inline{--cp-bg:#18181B;--cp-sub:#27272A;--cp-border:#3F3F46;--cp-muted:#A1A1AA;--cp-accent:#D4D4D8;--cp-ink:#FAFAFA}.cp-foot{margin-top:22px;font-size:11px;color:var(--cp-muted);text-align:center}.cp-modal{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:#0008;padding:16px}.cp-modal .cp-shell{max-width:520px;padding:0;flex:0}.cp-modal .cp-card{max-height:90vh;overflow:auto}.cp-cal .cp-muted{text-align:center}.cp-nav button:focus-visible,.cp-btn:focus-visible{outline:2px solid #A68A5B;outline-offset:2px}@media(max-width:800px){.cp-grid[style]{grid-template-columns:1fr!important}.cp-grid.four,.cp-grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}.cp-grid{grid-template-columns:1fr}.cp-shell{padding:24px 14px}.cp-card{padding:15px}.cp-nav-inner{padding:7px 10px}.cp-cal-day{min-height:65px}.cp-book{grid-template-columns:24px 1fr}.cp-book .cp-actions{grid-column:2;justify-content:flex-start}.cp-stat{font-size:32px}}@media(max-width:450px){.cp-grid.three{grid-template-columns:1fr}.cp-cal-event{font-size:9px}.cp-nav button{padding:8px 11px}}
+</style>
+
+</head>
+<body class="a-intro-running linen-surface bg-estateIvory dark:bg-darkBg text-espresso dark:text-champagneCream min-h-screen flex flex-col transition-colors duration-300 selection:bg-antiqueGold selection:text-white">
+
+  <!-- ===================================================================== -->
+  <!-- 開場動畫特效區 (原樣保留 Logo 與動畫)                                    -->
+  <!-- ===================================================================== -->
+  <div class="a-splash" aria-hidden="true">
+    <img id="a-intro-logo" src="data:image/png;base64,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" alt="" />
+    <div class="a-intro-lockup">
+      <div class="a-intro-school">國立臺北護理健康大學<i></i></div>
+      <div class="a-intro-title">智慧校園平台<i></i></div>
+      <div class="a-intro-en">NTUNHS   /   COURSE PORTAL</div>
+    </div>
+    <div class="a-intro-center-dot"></div>
+    <div class="a-intro-ring"></div>
+    <div class="a-intro-index">NTUNHS <span>／</span> 01</div>
+  </div>
+  <button class="a-skip" id="a-intro-skip" aria-label="略過開場動畫">略過動畫 ↗</button>
+
+  <script>
+    (() => {
+      const root = document.body, splash = document.querySelector('.a-splash'), skip = document.getElementById('a-intro-skip');
+      let fallback;
+      function finish() { clearTimeout(fallback); root.classList.remove('a-intro-running'); skip.hidden = true; }
+      function start() { clearTimeout(fallback); root.classList.remove('a-intro-running'); skip.hidden = false; void root.offsetWidth; root.classList.add('a-intro-running'); fallback = setTimeout(finish, 5700); }
+      splash.addEventListener('animationend', e => { if (e.target === splash && e.animationName === 'a-splashOut') finish(); });
+      skip.addEventListener('click', finish);
+      if (document.hidden) {
+        document.addEventListener('visibilitychange', function visible() {
+          if (!document.hidden) { document.removeEventListener('visibilitychange', visible); start(); }
+        });
+      } else {
+        fallback = setTimeout(finish, 5700);
+      }
+    })();
+  </script>
+
+  <!-- ===================================================================== -->
+  <!-- 1. 置中對稱式古典頁首（含深淺色切換、課務管理、模擬課表、ePortfolio登入） -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-estateIvory/95 dark:bg-darkBg/95 backdrop-blur-md border-b border-hairline dark:border-darkBorder">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4">
+      <div class="grid grid-cols-3 items-center gap-2">
+
+        <!-- 左側：學分進度與 30 分鐘 Session 閒置計時 -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-champagneCream/80 dark:bg-darkCard border border-hairline dark:border-darkBorder">
+            <span class="w-1.5 h-1.5 rounded-full bg-botanicalSage"></span>
+            <span class="text-xs text-taupeMuted dark:text-antiqueGoldLight">預選學分</span>
+            <span id="headerCreditCount" class="font-garamond font-bold text-lg leading-none">0.0</span>
+            <span class="text-[11px] text-taupeMuted">/ 25.0</span>
+          </div>
+          <div id="sessionIdleIndicator" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-hairline dark:border-darkBorder text-[11px] font-mono text-taupeMuted" title="超過 30 分鐘未操作將自動登出">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-botanicalSage"></i>
+            <span id="idleCountdownText">30:00</span>
+          </div>
+          <span class="md:hidden font-garamond italic text-sm text-antiqueGold font-semibold">115-1</span>
+        </div>
+
+        <!-- 中央：校名與系統刊頭 -->
+        <div class="text-center">
+          <div class="font-garamond uppercase tracking-[0.24em] text-[10px] sm:text-xs text-antiqueGold font-semibold">
+            NTUNHS · 115-1 SEMESTER
+          </div>
+          <h1 class="font-serif font-semibold text-base sm:text-2xl tracking-[0.08em] mt-0.5 truncate">
+            國立臺北護理健康大學智慧校園
+          </h1>
+        </div>
+
+        <!-- 右側：黑白模式切換、管理者後台、預選課表、登入/個人資料 -->
+        <div class="flex items-center justify-end gap-1.5 sm:gap-2.5">
+          <button
+            onclick="toggleTheme()"
+            class="p-2 rounded-full border border-hairline dark:border-darkBorder bg-white dark:bg-darkCard hover:border-antiqueGold transition-colors"
+            title="切換深色／淺色模式"
+            aria-label="切換深色或淺色模式"
+          >
+            <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-espresso"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-antiqueGold"></i>
+          </button>
+
+          <button
+            id="adminPanelBtn"
+            onclick="openAdminModal()"
+            class="hidden items-center gap-1.5 px-3 py-2 rounded-full bg-botanicalSage hover:bg-botanicalSageDark text-white text-xs font-medium transition-colors"
+          >
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">課務管理</span>
+          </button>
+
+          <button
+            onclick="openTimetableDrawer()"
+            class="group inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-full bg-espresso dark:bg-darkSurface border border-transparent dark:border-darkBorder hover:bg-antiqueGold text-white text-xs sm:text-sm font-medium transition-all"
+          >
+            <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-antiqueGoldLight group-hover:text-white"></i>
+            <span class="hidden sm:inline">預選課表</span>
+            <span id="plannerBadgeCount" class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full bg-antiqueGold text-white text-[11px] font-garamond font-bold">0</span>
+          </button>
+
+          <button
+            id="authBtn"
+            onclick="handleAuthClick()"
+            class="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full bg-antiqueGold hover:bg-antiqueGoldDark text-white text-xs sm:text-sm font-medium transition-colors"
+          >
+            <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+            <span id="authBtnText">登入</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+<nav class="cp-nav" aria-label="校園主要功能"><div class="cp-nav-inner"><button type="button" data-cp-tab="home"><i data-lucide="layout-dashboard"></i>個人首頁</button><button type="button" data-cp-tab="catalogue"><i data-lucide="search"></i>課程查詢</button><button type="button" data-cp-tab="learning"><i data-lucide="graduation-cap"></i>學習中心</button><button type="button" data-cp-tab="library"><i data-lucide="library-big"></i>圖書資源</button><button type="button" data-cp-tab="calendar"><i data-lucide="calendar-days"></i>校園行事曆</button><button type="button" data-cp-tab="services"><i data-lucide="landmark"></i>校務服務</button><button type="button" data-cp-tab="notifications"><i data-lucide="bell"></i>通知中心<span id="cp-notice-count"></span></button></div></nav><main id="cp-root" class="cp-shell"></main>
+
+  <!-- ===================================================================== -->
+  <!-- 2. 雙線框 Hero 檢索區                                                -->
+  <!-- ===================================================================== -->
+  <section id="cp-original-hero" class="relative border-b border-hairline dark:border-darkBorder bg-gradient-to-b from-champagneCream/65 via-estateIvory to-estateIvory dark:from-darkCard/60 dark:via-darkBg dark:to-darkBg">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <div class="relative rounded-2xl bg-white/95 dark:bg-darkCard border border-antiqueGold/45 p-6 sm:p-10 shadow-estate text-center">
+        <div class="hidden sm:block absolute inset-2.5 rounded-xl border border-antiqueGold/20 pointer-events-none"></div>
+
+        <div class="relative z-10 max-w-3xl mx-auto space-y-4">
+          <div class="flex items-center justify-center gap-3 text-antiqueGold">
+            <span class="w-12 h-[1px] bg-antiqueGold/50"></span>
+            <span class="font-garamond italic text-sm sm:text-base tracking-widest">National Taipei University of Nursing and Health Sciences</span>
+            <span class="w-12 h-[1px] bg-antiqueGold/50"></span>
+          </div>
+
+          <h2 class="font-serif font-semibold text-2xl sm:text-4xl tracking-wide leading-snug">
+            智慧課程檢索、評分趨勢與模擬排課
+          </h2>
+
+          <p class="text-xs sm:text-sm text-taupeMuted dark:text-antiqueGoldLight/80 max-w-xl mx-auto leading-relaxed font-light">
+            支援課名模糊搜尋、課程代碼精準比對與教師查詢；提供歷學期評價折線圖、即時衝堂偵測與雙格式課表匯出。
+          </p>
+
+          <div class="pt-2 max-w-2xl mx-auto">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-1.5 rounded-xl bg-estateIvory dark:bg-darkBg border border-antiqueGold/50">
+              <div class="relative flex-1 flex items-center">
+                <i data-lucide="search" class="w-4 h-4 text-antiqueGold ml-3.5 shrink-0"></i>
+                <input
+                  id="searchInput"
+                  type="text"
+                  placeholder="搜尋課程名稱、課程代碼（如 NUR-101）、授課教師..."
+                  class="w-full pl-3 pr-9 py-2.5 text-xs sm:text-sm bg-transparent placeholder:text-taupeMuted/70 focus:outline-none"
+                />
+                <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2 p-1 rounded-full text-taupeMuted hover:text-espresso dark:hover:text-white">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <div class="flex items-center gap-1.5 justify-end">
+                <button onclick="exportCourses('xlsx')" class="px-3.5 py-2.5 rounded-lg border border-hairline dark:border-darkBorder bg-white dark:bg-darkCard hover:border-antiqueGold text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
+                  <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-botanicalSage"></i>
+                  <span>匯出 .XLSX</span>
+                </button>
+                <button onclick="exportCourses('csv')" class="px-3.5 py-2.5 rounded-lg border border-hairline dark:border-darkBorder bg-white dark:bg-darkCard hover:border-antiqueGold text-xs font-medium inline-flex items-center gap-1.5 transition-colors">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5 text-antiqueGold"></i>
+                  <span>匯出 .CSV</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 3. 主內容區：多維度篩選面板 + 雙視圖切換 + 課程展示區                   -->
+  <!-- ===================================================================== -->
+  <main id="catalogueSection" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+    <div class="bg-white dark:bg-darkCard rounded-2xl border border-hairline dark:border-darkBorder p-5 sm:p-6 shadow-estate space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
+          <span class="font-garamond uppercase tracking-widest text-xs font-semibold text-antiqueGold mr-1 shrink-0">DISCIPLINES</span>
+          <select id="deptFilterSelect" onchange="selectDept(this.value)" class="bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder rounded-lg px-3 py-1.5 text-xs font-medium max-w-[240px]">
+  <option value="全部課程">全部系所 (全校)</option>
+</select>
+
+        </div>
+
+        <div class="flex items-center justify-between sm:justify-end gap-4 pt-3 lg:pt-0 border-t lg:border-t-0 border-hairline dark:border-darkBorder">
+          <span id="resultCounter" class="text-xs text-taupeMuted"></span>
+          <div class="inline-flex p-1 rounded-xl bg-champagneCream/80 dark:bg-darkBg border border-hairline dark:border-darkBorder">
+            <button id="viewGalleryBtn" onclick="switchViewMode('gallery')" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all bg-espresso dark:bg-antiqueGold text-white">
+              <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i><span>典雅畫冊</span>
+            </button>
+            <button id="viewLedgerBtn" onclick="switchViewMode('ledger')" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all text-taupeMuted">
+              <i data-lucide="list" class="w-3.5 h-3.5"></i><span>典錄明細</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-4 border-t border-hairline dark:border-darkBorder flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div class="flex flex-wrap items-center gap-4 sm:gap-6">
+          <div class="flex items-center gap-2">
+            <span class="text-taupeMuted">學期：</span>
+            <select id="semesterFilterSelect" onchange="updateSemesterFilter(this.value)" class="bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder rounded-lg px-3 py-1.5">
+                <option value="ALL">全部學期</option>
+                <option value="115-2" selected>115-2 學期</option>
+                <option value="115-1">115-1 學期</option>
+                <option value="114-2">114-2 學期</option>
+                <option value="114-1">114-1 學期</option>
+                <option value="113-2">113-2 學期</option>
+                <option value="113-2">113-1 學期</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-taupeMuted">授課語言：</span>
+            <div id="langFilterGroup" class="inline-flex rounded-lg bg-champagneCream/70 dark:bg-darkBg p-0.5 border border-hairline dark:border-darkBorder"></div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-taupeMuted">上課星期：</span>
+            <select id="dayFilterSelect" onchange="updateDayFilter(this.value)" class="bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder rounded-lg px-3 py-1.5">
+              <option value="ALL">全部上課日</option>
+              <option value="1">週一 · Monday</option>
+              <option value="2">週二 · Tuesday</option>
+              <option value="3">週三 · Wednesday</option>
+              <option value="4">週四 · Thursday</option>
+              <option value="5">週五 · Friday</option>
+            </select>
+          </div>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input id="onlyAvailableCheckbox" type="checkbox" onchange="toggleOnlyAvailable(this.checked)" class="w-4 h-4 accent-[#4E6354]" />
+            <span>僅顯示尚有名額（排除停開）</span>
+          </label>
+        </div>
+
+        <button onclick="resetAllFilters()" class="text-taupeMuted hover:text-burgundyAlert inline-flex items-center gap-1.5">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i><span>重設所有條件</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="courseCatalogueContainer"></div>
+  </main>
+
+  <!-- 頁尾 -->
+  <footer class="border-t border-hairline dark:border-darkBorder bg-champagneCream/50 dark:bg-darkCard/50 mt-14">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center space-y-2">
+      <div class="font-garamond uppercase tracking-[0.26em] text-xs text-antiqueGold font-semibold">
+        NATIONAL TAIPEI UNIVERSITY OF NURSING AND HEALTH SCIENCES
+      </div>
+      <div class="font-serif text-sm">國立臺北護理健康大學 教務處課務組 · 課程查詢與選課系統</div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- 4. 課程詳情側滑抽屜（三合一分頁：教學計畫 / 計分方式 / 修課評價）       -->
+  <!-- ===================================================================== -->
+  <div id="detailDrawerBackdrop" class="fixed inset-0 z-40 hidden">
+    <div id="detailBackdropOverlay" onclick="closeCourseDetail()" class="drawer-backdrop fixed inset-0 bg-black/50 backdrop-blur-xs opacity-0"></div>
+    <aside id="detailDrawerPanel" class="drawer-panel fixed top-0 right-0 bottom-0 w-full max-w-2xl bg-estateIvory dark:bg-darkBg border-l border-antiqueGold/40 shadow-drawer translate-x-full flex flex-col z-50">
+      <div class="px-6 py-4 bg-white dark:bg-darkCard border-b border-hairline dark:border-darkBorder flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span id="drawerCourseCode" class="font-garamond font-bold text-sm px-2.5 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-antiqueGold/40 text-antiqueGold"></span>
+          <span id="drawerCourseDept" class="text-xs text-taupeMuted"></span>
+        </div>
+        <button onclick="closeCourseDetail()" class="p-1.5 rounded-full hover:bg-champagneCream dark:hover:bg-darkSurface">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="detailDrawerBody" class="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6"></div>
+      <div id="detailDrawerFooter" class="px-6 py-4 bg-white dark:bg-darkCard border-t border-hairline dark:border-darkBorder flex items-center justify-between gap-4"></div>
+    </aside>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 5. 個人模擬週課表抽屜                                                -->
+  <!-- ===================================================================== -->
+  <div id="timetable-drawer" class="fixed inset-0 z-50 hidden">
+    <div id="timetable-backdrop" onclick="closeTimetableDrawer()" class="drawer-backdrop fixed inset-0 bg-black/60 backdrop-blur-xs opacity-0"></div>
+    <aside id="timetable-panel" class="drawer-panel fixed top-0 right-0 bottom-0 w-full max-w-5xl bg-estateIvory dark:bg-darkBg border-l border-hairline dark:border-darkBorder shadow-2xl flex flex-col transform translate-x-full">
+      <div id="timetable-print-zone" class="flex-1 flex flex-col min-h-0">
+        <div class="px-5 sm:px-8 py-5 border-b border-hairline dark:border-darkBorder bg-white dark:bg-darkCard flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2.5">
+              <span class="font-mono text-[11px] uppercase tracking-[0.2em] text-antiqueGold">NTUNHS TIMETABLE</span>
+              <span id="drawer-summary-pill" class="px-2.5 py-0.5 text-[11px] font-mono border border-hairline dark:border-darkBorder rounded">0 門課 · 0 學分</span>
+            </div>
+            <h2 class="font-serif text-2xl font-bold mt-1">115-1 學期 個人模擬週課表</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <label class="inline-flex items-center gap-2 px-3 py-2 border border-hairline dark:border-darkBorder rounded text-xs cursor-pointer">
+              <input type="checkbox" id="toggle-saturday" onchange="renderTimetableGrid()" class="accent-antiqueGold" />
+              <span>顯示週六</span>
+            </label>
+            <button onclick="copyTimetableText()" class="inline-flex items-center gap-1.5 px-3.5 py-2 border border-hairline dark:border-darkBorder rounded text-xs font-medium hover:border-antiqueGold">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>複製純文字</span>
+            </button>
+            <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-espresso dark:bg-antiqueGold text-white text-xs font-semibold rounded">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i><span>列印 / 匯出 PDF</span>
+            </button>
+            <button onclick="closeTimetableDrawer()" class="p-2 border border-hairline dark:border-darkBorder rounded">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div class="p-4 sm:p-8 overflow-auto flex-1">
+          <div class="min-w-[680px]">
+            <table class="w-full border-collapse table-fixed text-xs bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder">
+              <thead id="timetable-thead"></thead>
+              <tbody id="timetable-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 6. ePortfolio 單一帳號登入彈窗                                       -->
+  <!-- ===================================================================== -->
+  <div id="loginModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div class="bg-white dark:bg-darkCard rounded-2xl border border-antiqueGold/60 max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="font-mono text-[10px] tracking-widest text-antiqueGold uppercase">DEMO SIGN-IN</div>
+          <h3 class="font-serif font-bold text-lg">校內 ePortfolio 模擬登入</h3>
+        </div>
+        <button onclick="closeModal('loginModal')" class="p-1 text-taupeMuted"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="p-2.5 rounded-xl bg-champagneCream/80 dark:bg-darkSurface text-[11px] flex flex-wrap items-center justify-between gap-1.5">
+        <span class="text-taupeMuted">僅供示範，請勿輸入真實帳密：</span>
+        <div class="flex gap-1.5">
+          <button type="button" onclick="fillDemoAccount('admin01')" class="px-2 py-0.5 rounded bg-botanicalSage text-white">課程管理者</button>
+          <button type="button" onclick="fillDemoAccount('prof01')" class="px-2 py-0.5 rounded bg-antiqueGold text-white">教師</button>
+          <button type="button" onclick="fillDemoAccount('11214001')" class="px-2 py-0.5 rounded bg-espresso text-white">學生</button>
+        </div>
+      </div>
+
+      <form onsubmit="submitLogin(event)" class="space-y-3 text-xs sm:text-sm">
+        <div>
+          <label class="block text-taupeMuted mb-1">ePortfolio 帳號（學號 / 職編）</label>
+          <input id="loginAccountInput" type="text" required placeholder="例如：11214001 或 admin01" class="w-full px-3.5 py-2 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+        </div>
+        <div>
+          <label class="block text-taupeMuted mb-1">密碼</label>
+          <input id="loginPasswordInput" type="password" required placeholder="預設密碼：123456" class="w-full px-3.5 py-2 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+        </div>
+        <div>
+          <label class="block text-taupeMuted mb-1">隨機驗證碼（點擊圖片可刷新）</label>
+          <div class="flex items-center gap-2.5">
+            <input id="loginCaptchaInput" type="text" required maxlength="4" placeholder="輸入右側 4 碼" class="flex-1 px-3.5 py-2 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder font-mono uppercase" />
+            <canvas id="captchaCanvas" width="120" height="40" onclick="generateCaptcha()" class="cursor-pointer rounded-lg border border-antiqueGold/50 shrink-0" title="點擊重新產生驗證碼"></canvas>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-antiqueGold hover:bg-antiqueGoldDark text-white font-medium transition-colors">
+          驗證並登入系統
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 7. 個人資料維護彈窗                                                   -->
+  <!-- ===================================================================== -->
+  <div id="profileModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div class="bg-white dark:bg-darkCard rounded-2xl border border-antiqueGold/60 max-w-md w-full p-6 space-y-4 shadow-2xl text-xs sm:text-sm">
+      <div class="flex items-center justify-between">
+        <h3 class="font-serif font-bold text-lg">個人資料維護與帳號設定</h3>
+        <button onclick="closeModal('profileModal')" class="p-1 text-taupeMuted"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="profileHeaderInfo" class="p-3.5 rounded-xl bg-champagneCream/70 dark:bg-darkSurface space-y-1 text-xs"></div>
+      <form onsubmit="saveProfileChanges(event)" class="space-y-3">
+        <div>
+          <label class="block text-taupeMuted mb-1">聯絡電話</label>
+          <input id="profPhoneInput" type="text" class="w-full px-3 py-2 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+        </div>
+        <div>
+          <label class="block text-taupeMuted mb-1">備用電子郵件（接收課程異動通知信）</label>
+          <input id="profEmailInput" type="email" class="w-full px-3 py-2 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+        </div>
+        <div class="pt-2 border-t border-hairline dark:border-darkBorder space-y-2">
+          <div class="font-medium text-taupeMuted">密碼重設（不修改請留空）</div>
+          <input id="profOldPass" type="password" placeholder="輸入目前舊密碼" class="w-full px-3 py-2 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+          <input id="profNewPass" type="password" placeholder="輸入新密碼" class="w-full px-3 py-2 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+        </div>
+        <div class="flex items-center gap-2 pt-2">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-botanicalSage text-white font-medium">儲存個人設定</button>
+          <button type="button" onclick="logoutCurrentUser()" class="px-4 py-2.5 rounded-xl bg-burgundyAlert text-white font-medium">登出帳號</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 8. 課程管理者後台中心                                                 -->
+  <!-- ===================================================================== -->
+  <div id="adminModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div class="bg-white dark:bg-darkCard rounded-2xl border border-antiqueGold/60 max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-hairline dark:border-darkBorder flex items-center justify-between">
+        <div>
+          <span class="font-mono text-[10px] tracking-widest text-botanicalSage uppercase">COURSE ADMINISTRATOR CONSOLE</span>
+          <h3 class="font-serif font-bold text-lg">課務管理後台（批次匯入 · CRUD 維護 · 稽核與師生名冊）</h3>
+        </div>
+        <button onclick="closeModal('adminModal')" class="p-1.5 rounded-full hover:bg-champagneCream dark:hover:bg-darkSurface"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="px-6 pt-3 border-b border-hairline dark:border-darkBorder flex gap-2 overflow-x-auto text-xs">
+        <button onclick="switchAdminTab('import')" id="tabBtn-import" class="admin-tab-btn px-4 py-2 border-b-2 border-antiqueGold font-semibold text-antiqueGold">1. CSV / XLSX 批次匯入</button>
+        <button onclick="switchAdminTab('crud')" id="tabBtn-crud" class="admin-tab-btn px-4 py-2 border-b-2 border-transparent text-taupeMuted">2. 課程新增 / 修改 / 刪除</button>
+        <button onclick="switchAdminTab('logs')" id="tabBtn-logs" class="admin-tab-btn px-4 py-2 border-b-2 border-transparent text-taupeMuted">3. 匯入與修改稽核 Log</button>
+        <button onclick="switchAdminTab('users')" id="tabBtn-users" class="admin-tab-btn px-4 py-2 border-b-2 border-transparent text-taupeMuted">4. 教師與學生基本資料</button>
+      </div>
+
+      <div id="adminModalBody" class="p-6 overflow-y-auto flex-1 text-xs sm:text-sm"></div>
+    </div>
+  </div>
+
+  <!-- 衝堂提醒對話框 & Toast -->
+  <div id="conflictModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div class="bg-white dark:bg-darkCard rounded-2xl border border-antiqueGold/60 max-w-md w-full p-6 space-y-4">
+      <h3 class="font-serif font-bold text-lg text-burgundyAlert">時段衝堂提醒</h3>
+      <p id="conflictMessage" class="text-xs sm:text-sm text-taupeMuted"></p>
+      <div id="conflictDetailBox" class="p-3 rounded-xl bg-champagneCream/80 dark:bg-darkSurface text-xs space-y-1.5"></div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('conflictModal')" class="px-4 py-2 rounded-lg border border-hairline dark:border-darkBorder text-xs">維持原課表</button>
+        <button id="replaceConflictBtn" class="px-4 py-2 rounded-lg bg-burgundyAlert text-white text-xs">取代原課程</button>
+      </div>
+    </div>
+  </div>
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- 9. JavaScript 核心邏輯                                                -->
+  <!-- ===================================================================== -->
+  <script>
+    const USERS_DB = [
+      { accountId: 'admin01', password: '123456', name: '王教務管理員', department: '教務處課務組', role: 'admin', phone: '02-28227101 #2310', backupEmail: 'admin@ntunhs.edu.tw' },
+      { accountId: 'prof01', password: '123456', name: '林淑芬 教授', department: '護理系', role: 'teacher', phone: '02-28227101 #3105', backupEmail: 'sflin@ntunhs.edu.tw' },
+      { accountId: '11214001', password: '123456', name: '陳怡君', department: '護理系 三年級', role: 'student', phone: '0912-345-678', backupEmail: '11214001@ntunhs.edu.tw' }
+    ];
+
+    let COURSES_DATA = [
+      {
+        id: 'NUR101', semester: '115-1', code: 'NUR-101', title: '臨床護理評估與實務研討',
+        subtitle: 'Clinical Nursing Assessment & Practice', department: '護理學院',
+        instructor: '林淑芬 教授', credits: 3, type: '專業必修', language: '中文授課',
+        schedule: [{ day: 1, periods: [2, 3, 4] }], location: '親仁樓 B112 講堂',
+        capacity: 50, enrolled: 44, status: 'active',
+        image: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=900&q=80',
+        summary: '系統性培養健康史詢問、身體評估技巧與臨床推理能力，結合高擬真情境模擬演練。',
+        isDemoSyllabus: true,
+        objectives: [
+          '熟練完整健康史收集與各系統身體評估（心肺、腹部、神經與 musculoskeletal 系統）技巧。',
+          '運用臨床推理架構辨識異常徵象，提出安全且具實證基礎的初步護理處置。',
+          '於跨專業團隊溝通與高擬真臨床情境中展現專業倫理與人文關懷。'
+        ],
+        textbooks: [
+          'Jarvis, C. (2023). Physical Examination & Health Assessment (9th ed.). Elsevier.',
+          '衛生福利部護理及健康照護司（2024）。《臨床護理評估與身體檢查指引》（示範參考）。'
+        ],
+        weeklyPlan: [
+          { week: '第 1–2 週', topic: '課程導論、臨床推理模式與健康史問診技巧', method: '講授、角色扮演' },
+          { week: '第 3–5 週', topic: '生命徵象、一般外觀、皮膚、頭頸與神經系統評估', method: '實作演練、技能檢核' },
+          { week: '第 6–8 週', topic: '呼吸與心血管系統聽診、異常心肺音判讀', method: '高擬真模擬教具操作' },
+          { week: '第 9–12 週', topic: '腹部、肌肉骨骼系統評估與期中臨床情境測驗', method: 'OSCE 情境模擬、回饋討論' },
+          { week: '第 13–16 週', topic: '綜合個案分析、急症早期預警（MEWS）與期末報告', method: '分組專題發表、綜合評量' }
+        ],
+        grading: [
+          { item: '期中臨床技能測驗（OSCE）', percentage: 30, note: '評估身體評估步驟精準度與溝通態度' },
+          { item: '期末整合個案報告', percentage: 30, note: '結合臨床資料撰寫完整護理評估與照護計畫' },
+          { item: '課堂實作與分組模擬表現', percentage: 25, note: '含高擬真情境演練參與度與團隊協作' },
+          { item: '出席與隨堂測驗', percentage: 15, note: '準時出席與課前閱讀測驗表現' }
+        ],
+        reviews: [
+          { semester: '113-2', rating: 4, sweetness: 4, workload: 3, clarity: 5, comment: '老師講解非常清晰，實作課能學到很多臨床細節！', dept: '護理系' },
+          { semester: '114-1', rating: 5, sweetness: 4, workload: 4, clarity: 5, comment: '分組演練很扎實，考試重點都在講義裡。', dept: '護理系' },
+          { semester: '114-2', rating: 5, sweetness: 5, workload: 4, clarity: 5, comment: '只要認真跟上進度，分數給得很甜！', dept: '高照系' }
+        ]
+      },
+      {
+        id: 'IM205', semester: '115-1', code: 'IM-205', title: '健康照護資訊系統與資料庫設計',
+        subtitle: 'Healthcare Information Systems & Database', department: '健康科技學院',
+        instructor: '陳柏宇 教授', credits: 3, type: '專業必修', language: '全英語 EMI',
+        schedule: [{ day: 1, periods: [3, 4, 5] }], location: '學思樓 F304 電腦教室',
+        capacity: 45, enrolled: 36, status: 'active',
+        image: 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=900&q=80',
+        summary: '探討醫院資訊系統（HIS）、電子病歷標準（FHIR）與關聯式資料庫正規化實作。',
+        isDemoSyllabus: true,
+        objectives: [
+          '理解醫院資訊系統（HIS）、門住診作業與電子病歷（EMR/EHR）之核心模組運作。',
+          '掌握 HL7 FHIR 互通標準與關聯式資料庫 ER Model 設計及 SQL 查詢實作。',
+          '分析醫療資訊安全、病人隱私保護與智慧照護資料治理議題。'
+        ],
+        textbooks: [
+          'Haux, R., et al. (2022). Health Information Systems: Architectures and Strategies.',
+          'Coronel, C., & Morris, S. (2023). Database Systems: Design, Implementation, & Management.'
+        ],
+        weeklyPlan: [
+          { week: '第 1–3 週', topic: '智慧醫療資訊架構、HIS 流程與醫療資料特性', method: '全英講授、案例研討' },
+          { week: '第 4–7 週', topic: 'ER 模型、正規化（1NF–3NF）與 SQL 關聯查詢實作', method: '電腦教室實機練習' },
+          { week: '第 8–11 週', topic: '電子病歷、ICD/SNOMED CT 術語與 HL7 FHIR 資源解析', method: 'API 實作、分組討論' },
+          { week: '第 12–16 週', topic: '醫療資安法規、資料治理與期末健康照護系統專題展示', method: '專題實作、口頭發表' }
+        ],
+        grading: [
+          { item: '資料庫與 FHIR 實作作業', percentage: 35, note: '包含 ER 圖設計、SQL 查詢與資料交換練習' },
+          { item: '期末系統專題與簡報', percentage: 35, note: '團隊合作完成健康照護資訊原型與展示' },
+          { item: '期中測驗', percentage: 20, note: '涵蓋資訊系統架構與資料庫核心觀念' },
+          { item: '課堂討論與出勤', percentage: 10, note: '全英課堂互動參與與出席紀錄' }
+        ],
+        reviews: [
+          { semester: '113-2', rating: 4, sweetness: 4, workload: 4, clarity: 4, comment: '全英語授課步調適中，期末專題很有收穫。', dept: '資管系' },
+          { semester: '114-2', rating: 5, sweetness: 5, workload: 4, clarity: 5, comment: '能直接了解醫療資料庫架構，推！', dept: '健管系' }
+        ]
+      },
+      {
+        id: 'HCM302', semester: '115-1', code: 'HCM-302', title: '長期照護政策與高齡產業經濟學',
+        subtitle: 'Long-Term Care Policy & Aging Economics', department: '健康科技學院',
+        instructor: '張哲維 教授', credits: 3, type: '專業選修', language: '中文授課',
+        schedule: [{ day: 2, periods: [2, 3, 4] }], location: '教學大樓 G205 室',
+        capacity: 55, enrolled: 48, status: 'active',
+        image: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=900&q=80',
+        summary: '剖析長照 3.0 政策架構、機構財務永續與高齡科技產業趨勢。',
+        isDemoSyllabus: true,
+        objectives: [
+          '認識我國長期照護政策演進、給付與支付制度及社區整合照護模式。',
+          '運用健康與高齡經濟學概念分析照護人力供需、機構成本與永續經營。',
+          '評估高齡科技、輔具與智慧照護服務於高齡市場之應用潛力。'
+        ],
+        textbooks: [
+          '吳肖琪等（2024）。《長期照護政策與管理實務》（示範教材）。',
+          'Folland, S., Goodman, A., & Stano, M. The Economics of Health and Health Care.'
+        ],
+        weeklyPlan: [
+          { week: '第 1–4 週', topic: '人口高齡化趨勢、長照政策架構與照顧管理機制', method: '專題講授、政策文本閱讀' },
+          { week: '第 5–9 週', topic: '長照財務財源、機構營運成本分析與人力供需議題', method: '個案研討、數據分析' },
+          { week: '第 10–13 週', topic: '高齡友善環境、智慧照護科技與跨領域服務整合', method: '業界案例分享、小組辯論' },
+          { week: '第 14–16 週', topic: '長照政策建議書撰寫與期末專題發表', method: '分組報告、同儕互評' }
+        ],
+        grading: [
+          { item: '期末政策分析報告與發表', percentage: 40, note: '針對特定長照議題提出數據分析與政策建議' },
+          { item: '期中個案研討作業', percentage: 25, note: '照護機構營運或政策案例解析' },
+          { item: '隨堂測驗與課堂參與', percentage: 20, note: '包含討論發言與重點摘要' },
+          { item: '出席率', percentage: 15, note: '依校規計算出缺席狀況' }
+        ],
+        reviews: [
+          { semester: '114-1', rating: 4, sweetness: 5, workload: 5, clarity: 4, comment: '又涼又甜的優質好課，案例分析很有趣。', dept: '長照系' },
+          { semester: '114-2', rating: 5, sweetness: 5, workload: 5, clarity: 5, comment: '老師幽默風趣，期中報告準備起來沒壓力。', dept: '健管系' }
+        ]
+      },
+      {
+        id: 'GEN118', semester: '115-1', code: 'GEN-118', title: '醫學人文與生命倫理思辨',
+        subtitle: 'Medical Humanities & Bioethics', department: '通識教育中心',
+        instructor: '吳明哲 副教授', credits: 2, type: '核心通識', language: '中文授課',
+        schedule: [{ day: 4, periods: [3, 4] }], location: '明倫館 201 研討室',
+        capacity: 40, enrolled: 40, status: 'active',
+        image: 'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=900&q=80',
+        summary: '透過經典文學與臨床倫理兩難案例，培養醫護人員的同理心與倫理決策能力。',
+        isDemoSyllabus: true,
+        objectives: [
+          '培養批判性思考與價值澄清能力，面對醫療現場倫理兩難能進行理性對話。',
+          '透過敘事醫學與人文文本理解病人、家屬與照護者的生命經驗。',
+          '建立尊重自主、行善、不傷害與正義之生命倫理分析架構。'
+        ],
+        textbooks: [
+          'Beauchamp, T. L., & Childress, J. F. Principles of Biomedical Ethics.',
+          'Charon, R. 敘事醫學精選閱讀講義（課堂提供示範文本）。'
+        ],
+        weeklyPlan: [
+          { week: '第 1–4 週', topic: '生命倫理四原則、敘事醫學導論與醫病溝通視角', method: '文本導讀、蘇格拉底式討論' },
+          { week: '第 5–8 週', topic: '知情同意、醫療自主權與弱勢族群照護正義', method: '倫理兩難案例思辨' },
+          { week: '第 9–12 週', topic: '安寧緩和醫療、維生醫療抉擇與生命末期關懷', method: '影片賞析、小組對話' },
+          { week: '第 13–16 週', topic: '人工智慧與精準醫療倫理、個人生命反思書寫與分享', method: '反思寫作、期末圓桌分享' }
+        ],
+        grading: [
+          { item: '期末倫理思辨與生命反思報告', percentage: 35, note: '結合臨床或生活情境進行倫理分析' },
+          { item: '課堂深度討論與小組分享', percentage: 30, note: '重視傾聽、提問與論證邏輯' },
+          { item: '每週閱讀反思短文', percentage: 20, note: '共 6 篇短文，聚焦核心議題回應' },
+          { item: '出席與參與', percentage: 15, note: '全程參與研討課堂' }
+        ],
+        reviews: [
+          { semester: '113-2', rating: 5, sweetness: 4, workload: 4, clarity: 5, comment: '蘇格拉底式討論非常有啟發性。', dept: '語言治療系' },
+          { semester: '114-2', rating: 5, sweetness: 5, workload: 4, clarity: 5, comment: '每次上課都像在聽故事，非常推薦修習。', dept: '護理系' }
+        ]
+      }
+    ];
+
+    const DAY_LABELS = { 1: '週一', 2: '週二', 3: '週三', 4: '週四', 5: '週五', 6: '週六' };
+    const LANGUAGES = ['全部', '全英語 EMI', '中文授課'];
+    const PERIOD_TIMES = [
+      { period: 1, time: '08:10 - 09:00' }, { period: 2, time: '09:10 - 10:00' },
+      { period: 3, time: '10:20 - 11:10' }, { period: 4, time: '11:20 - 12:10' },
+      { period: 5, time: '13:20 - 14:10' }, { period: 6, time: '14:20 - 15:10' },
+      { period: 7, time: '15:30 - 16:20' }, { period: 8, time: '16:30 - 17:20' },
+      { period: 9, time: '17:30 - 18:20' }, { period: 10, time: '18:30 - 19:20' }
+    ];
+
+    const state = {
+      currentUser: null,
+      captchaText: '',
+      lastActivity: Date.now(),
+      searchQuery: '',
+      selectedDept: '全部課程',
+      selectedLang: '全部',
+      selectedSemester: '115-2',
+      selectedDay: 'ALL',
+      onlyAvailable: false,
+      viewMode: 'gallery',
+      selectedCourseIds: ['NUR101'],
+      importLogs: [],
+      auditLogs: [],
+      activeDetailCourseId: null,
+      activeDrawerTab: 'plan',         // 'plan' | 'grading' | 'reviews'
+      activeTrendMetric: 'rating',     // 'rating' (整體推薦) | 'sweetness' (給分甜度)
+      weeklyPlanCollapsed: false,
+      pendingConflictSwap: null
+    };
+
+    let trendChart = null;
+    let radarChart = null;
+    let gradingDoughnutChart = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+    bindSearch();
+    bindIdleMonitor();
+    try {
+      const res = await fetch('/api/courses');
+      const dbCourses = await res.json();
+      if (dbCourses && dbCourses.length > 0) {
+        COURSES_DATA = dbCourses;
+      }
+    } catch (e) {
+      console.warn('後端尚未連線，使用預設資料', e);
+    }
+    updateAllUI();
+});
+
+
+    // 深色 / 淺色模式切換（保留目前分頁、趨勢指標與重繪圖表）
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      html.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      localStorage.setItem('ntunhs_theme', isDark ? 'dark' : 'light');
+
+      if (state.activeDetailCourseId) {
+        const c = COURSES_DATA.find(item => item.id === state.activeDetailCourseId);
+        if (c) {
+          renderDrawerTabContent(c, { keepTab: true, animateTrend: true });
+        }
+      }
+    }
+
+    // 隨機圖形驗證碼
+    function generateCaptcha() {
+      const canvas = document.getElementById('captchaCanvas');
+      const ctx = canvas.getContext('2d');
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      state.captchaText = code;
+
+      ctx.fillStyle = '#F4EFE6';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < 5; i++) {
+        ctx.strokeStyle = `rgba(166, 138, 91, ${0.3 + Math.random() * 0.4})`;
+        ctx.beginPath();
+        ctx.moveTo(Math.random() * 120, Math.random() * 40);
+        ctx.lineTo(Math.random() * 120, Math.random() * 40);
+        ctx.stroke();
+      }
+
+      ctx.font = 'bold 22px "JetBrains Mono", monospace';
+      for (let i = 0; i < 4; i++) {
+        ctx.save();
+        ctx.translate(18 + i * 24, 28);
+        ctx.rotate((Math.random() - 0.5) * 0.35);
+        ctx.fillStyle = i % 2 === 0 ? '#231F20' : '#4E6354';
+        ctx.fillText(code[i], 0, 0);
+        ctx.restore();
+      }
+    }
+
+    function fillDemoAccount(acc) {
+      document.getElementById('loginAccountInput').value = acc;
+      document.getElementById('loginPasswordInput').value = '123456';
+      document.getElementById('loginCaptchaInput').value = state.captchaText;
+    }
+
+    function handleAuthClick() {
+      if (!state.currentUser) {
+        generateCaptcha();
+        openModal('loginModal');
+      } else {
+        const u = state.currentUser;
+        const roleName = { admin: '課程管理者', teacher: '授課教師', student: '在校學生' }[u.role];
+        document.getElementById('profileHeaderInfo').innerHTML = `
+          <div><strong>姓名 / 帳號：</strong>${u.name}（${u.accountId}）</div>
+          <div><strong>系所 / 權限：</strong>${u.department} · <span class="text-antiqueGold font-semibold">${roleName}</span></div>
+        `;
+        document.getElementById('profPhoneInput').value = u.phone || '';
+        document.getElementById('profEmailInput').value = u.backupEmail || '';
+        openModal('profileModal');
+      }
+    }
+
+    function submitLogin(e) {
+      e.preventDefault();
+      const acc = document.getElementById('loginAccountInput').value.trim();
+      const pwd = document.getElementById('loginPasswordInput').value;
+      const cap = document.getElementById('loginCaptchaInput').value.trim().toUpperCase();
+
+      if (cap !== state.captchaText) {
+        showToast('隨機驗證碼輸入錯誤，已重新產生', 'error');
+        generateCaptcha();
+        return;
+      }
+
+      const found = USERS_DB.find(u => u.accountId === acc && u.password === pwd);
+      if (!found) {
+        showToast('ePortfolio 帳號或密碼錯誤', 'error');
+        generateCaptcha();
+        return;
+      }
+
+      state.currentUser = { ...found };
+      state.lastActivity = Date.now();
+      closeModal('loginModal');
+      updateAllUI();
+      showToast(`歡迎登入，${found.name}（${found.role.toUpperCase()}）`, 'success');
+    }
+
+    function saveProfileChanges(e) {
+      e.preventDefault();
+      if (!state.currentUser) return;
+      const oldP = document.getElementById('profOldPass').value;
+      const newP = document.getElementById('profNewPass').value;
+
+      if (newP) {
+        if (oldP !== state.currentUser.password) {
+          showToast('舊密碼不正確，無法重設密碼', 'error');
+          return;
+        }
+        state.currentUser.password = newP;
+      }
+
+      state.currentUser.phone = document.getElementById('profPhoneInput').value.trim();
+      state.currentUser.backupEmail = document.getElementById('profEmailInput').value.trim();
+
+      const idx = USERS_DB.findIndex(u => u.accountId === state.currentUser.accountId);
+      if (idx !== -1) USERS_DB[idx] = { ...state.currentUser };
+
+      document.getElementById('profOldPass').value = '';
+      document.getElementById('profNewPass').value = '';
+      closeModal('profileModal');
+      showToast('個人聯絡資料與帳號設定已更新', 'success');
+    }
+
+    function logoutCurrentUser(reasonMsg) {
+      state.currentUser = null;
+      closeModal('profileModal');
+      closeModal('adminModal');
+      updateAllUI();
+      showToast(reasonMsg || '已安全登出系統', 'info');
+    }
+
+    function bindIdleMonitor() {
+      const reset = () => { state.lastActivity = Date.now(); };
+      ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'].forEach(evt => {
+        window.addEventListener(evt, reset, { passive: true });
+      });
+
+      setInterval(() => {
+        if (!state.currentUser) return;
+        const IDLE_LIMIT = 30 * 60 * 1000;
+        const elapsed = Date.now() - state.lastActivity;
+        const remainSec = Math.max(0, Math.floor((IDLE_LIMIT - elapsed) / 1000));
+        const mm = String(Math.floor(remainSec / 60)).padStart(2, '0');
+        const ss = String(remainSec % 60).padStart(2, '0');
+        document.getElementById('idleCountdownText').textContent = `${mm}:${ss}`;
+
+        if (elapsed >= IDLE_LIMIT) {
+          logoutCurrentUser('閒置超過 30 分鐘，系統已自動終止 Session 並登出');
+        }
+      }, 1000);
+    }
+
+    // 管理者後台
+    function openAdminModal() {
+      if (!state.currentUser || state.currentUser.role !== 'admin') return;
+      openModal('adminModal');
+      switchAdminTab('import');
+    }
+
+    function switchAdminTab(tab) {
+      document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+        btn.className = 'admin-tab-btn px-4 py-2 border-b-2 border-transparent text-taupeMuted hover:text-espresso dark:hover:text-white';
+      });
+      const activeBtn = document.getElementById(`tabBtn-${tab}`);
+      if (activeBtn) activeBtn.className = 'admin-tab-btn px-4 py-2 border-b-2 border-antiqueGold font-semibold text-antiqueGold';
+
+      const body = document.getElementById('adminModalBody');
+
+      if (tab === 'import') {
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="p-4 rounded-xl bg-champagneCream/70 dark:bg-darkSurface border border-hairline dark:border-darkBorder space-y-2 text-xs">
+              <div class="font-semibold">檔案匯入檢核規則：</div>
+              <ul class="list-disc pl-5 space-y-1 text-taupeMuted">
+                <li><strong>格式與大小：</strong>支援 <code>.CSV</code> 與 <code>.XLSX</code>，強制 UTF-8 編碼，上限 20MB。</li>
+                <li><strong>必填欄位：</strong>學期、系所、課程代碼、課程名稱、學分、教師、節次（如：週一 2-4）、教室。</li>
+                <li><strong>衝堂與更新：</strong>自動更新既有課程代碼（不存在時新增），防範同教室與同教師衝堂並輸出逐列失敗 Log。</li>
+              </ul>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+              <input id="batchFileInput" type="file" accept=".csv,.xls,.xlsx" class="flex-1 p-2.5 rounded-xl border border-dashed border-antiqueGold bg-estateIvory dark:bg-darkBg text-xs" />
+              <button onclick="handleBatchFileUpload()" class="px-5 py-2.5 rounded-xl bg-antiqueGold hover:bg-antiqueGoldDark text-white font-medium shrink-0">
+                執行檢核並匯入
+              </button>
+              <button onclick="downloadSampleTemplate()" class="px-4 py-2.5 rounded-xl border border-hairline dark:border-darkBorder text-xs shrink-0 hover:border-antiqueGold">
+                下載範本 .CSV
+              </button>
+            </div>
+
+            <div id="batchImportReport" class="hidden p-4 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder space-y-2 text-xs"></div>
+          </div>
+        `;
+      } else if (tab === 'crud') {
+        body.innerHTML = `
+          <div class="space-y-6">
+            <form onsubmit="saveCourseForm(event)" class="p-4 rounded-xl bg-champagneCream/50 dark:bg-darkSurface border border-hairline dark:border-darkBorder space-y-3">
+              <div class="flex items-center justify-between">
+                <span id="crudFormTitle" class="font-serif font-bold text-base">新增開課資訊</span>
+                <button type="button" onclick="resetCrudForm()" class="text-xs text-antiqueGold underline">切換為新增模式</button>
+              </div>
+              <input type="hidden" id="editCourseId" value="" />
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <input id="fSemester" type="text" value="115-1" required placeholder="學期 (如 115-1)" class="p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+                <input id="fCode" type="text" required placeholder="課程代碼 (如 NUR-202)" class="p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+                <input id="fDept" type="text" value="護理學院" required placeholder="開課系所" class="p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+                <input id="fCredits" type="number" min="1" max="10" value="3" required placeholder="學分(整數)" class="p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+                <input id="fTitle" type="text" required placeholder="課程名稱" class="col-span-2 p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+                <input id="fTeacher" type="text" required placeholder="授課教師" class="p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+                <input id="fClassroom" type="text" required placeholder="上課教室" class="p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+                <select id="fDay" class="p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder">
+                  <option value="1">週一</option><option value="2">週二</option><option value="3">週三</option><option value="4">週四</option><option value="5">週五</option>
+                </select>
+                <input id="fPeriods" type="text" value="2,3,4" required placeholder="節次 (如 2,3,4)" class="p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+                <input id="fCapacity" type="number" min="1" value="50" required placeholder="人數上限" class="p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+                <select id="fStatus" class="p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder">
+                  <option value="active">正常開課</option><option value="cancelled">停開</option>
+                </select>
+              </div>
+              <button type="submit" class="px-5 py-2 rounded-lg bg-botanicalSage text-white text-xs font-medium">儲存課程（自動檢核衝堂與異動通知）</button>
+            </form>
+
+            <div class="overflow-x-auto border border-hairline dark:border-darkBorder rounded-xl">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-champagneCream/80 dark:bg-darkSurface border-b border-hairline dark:border-darkBorder">
+                  <tr>
+                    <th class="p-2.5">學期/代碼</th><th class="p-2.5">課程名稱</th><th class="p-2.5">教師/教室</th><th class="p-2.5">時段/學分</th><th class="p-2.5">狀態/選課</th><th class="p-2.5 text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-hairline dark:divide-darkBorder">
+                  ${COURSES_DATA.map(c => `
+                    <tr>
+                      <td class="p-2.5 font-mono">${c.semester}<br/><strong class="text-antiqueGold">${c.code}</strong></td>
+                      <td class="p-2.5 font-medium">${c.title}</td>
+                      <td class="p-2.5">${c.instructor}<br/><span class="text-taupeMuted">${c.location}</span></td>
+                      <td class="p-2.5">${formatScheduleText(c.schedule)}<br/>${c.credits} 學分</td>
+                      <td class="p-2.5">${c.status === 'cancelled' ? '<span class="text-burgundyAlert font-bold">已停開</span>' : `正常 (${c.enrolled}/${c.capacity})`}</td>
+                      <td class="p-2.5 text-right space-x-1.5 whitespace-nowrap">
+                        <button onclick="loadCourseToEdit('${c.id}')" class="px-2.5 py-1 rounded bg-antiqueGold text-white">修改</button>
+                        <button onclick="deleteCourseAdmin('${c.id}')" class="px-2.5 py-1 rounded bg-burgundyAlert text-white">刪除</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else if (tab === 'logs') {
+        body.innerHTML = `
+          <div class="space-y-4 text-xs">
+            <h4 class="font-bold text-sm">批次匯入 Log 紀錄（最近 ${state.importLogs.length} 筆）</h4>
+            ${state.importLogs.length === 0 ? '<p class="text-taupeMuted">尚無批次匯入紀錄。</p>' : state.importLogs.map(l => `
+              <div class="p-3 rounded-xl border border-hairline dark:border-darkBorder bg-estateIvory dark:bg-darkBg space-y-1">
+                <div class="font-semibold">[${l.time}] ${l.fileName} — 總筆數 ${l.total}｜新增 ${l.inserted}｜更新 ${l.updated}｜失敗 ${l.failed}</div>
+                ${l.errors.map(e => `<div class="text-burgundyAlert">• 第 ${e.row} 列 (${e.code}) [${e.field}]：${e.reason}</div>`).join('')}
+              </div>
+            `).join('')}
+
+            <h4 class="font-bold text-sm pt-3">課程修改前後數值稽核 Log（最近 ${state.auditLogs.length} 筆）</h4>
+            ${state.auditLogs.length === 0 ? '<p class="text-taupeMuted">尚無課程修改紀錄。</p>' : state.auditLogs.map(a => `
+              <div class="p-3 rounded-xl border border-hairline dark:border-darkBorder bg-estateIvory dark:bg-darkBg space-y-1">
+                <div class="font-semibold">[${a.time}] 修改課程「${a.code} ${a.title}」 ${a.notified ? '<span class="text-burgundyAlert">（已觸發警告並寄信通知選課學生）</span>' : ''}</div>
+                <div class="text-taupeMuted">修改前：${a.before}</div>
+                <div class="text-botanicalSage">修改後：${a.after}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (tab === 'users') {
+        body.innerHTML = `
+          <div class="overflow-x-auto border border-hairline dark:border-darkBorder rounded-xl text-xs">
+            <table class="w-full text-left">
+              <thead class="bg-champagneCream/80 dark:bg-darkSurface border-b border-hairline dark:border-darkBorder">
+                <tr><th class="p-3">帳號</th><th class="p-3">姓名</th><th class="p-3">角色權限</th><th class="p-3">系所單位</th><th class="p-3">聯絡電話</th><th class="p-3">備用信箱</th></tr>
+              </thead>
+              <tbody class="divide-y divide-hairline dark:divide-darkBorder">
+                ${USERS_DB.map(u => `
+                  <tr>
+                    <td class="p-3 font-mono font-bold">${u.accountId}</td>
+                    <td class="p-3">${u.name}</td>
+                    <td class="p-3 uppercase text-antiqueGold font-semibold">${u.role}</td>
+                    <td class="p-3">${u.department}</td>
+                    <td class="p-3">${u.phone || '-'}</td>
+                    <td class="p-3">${u.backupEmail || '-'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function downloadSampleTemplate() {
+      const csvContent = '\uFEFF學期,系所,課程代碼,課程名稱,學分,教師,節次,教室,人數上限\n115-1,護理學院,NUR-208,兒科護理學與臨床照護,3,王雅婷 副教授,週三 2-4,親仁樓 B203 講堂,45\n115-1,健康科技學院,IM-312,醫療大數據與人工智慧導論,3,李建宏 教授,週五 5-7,學思樓 F401 室,50';
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'ntunhs_import_template.csv';
+      link.click();
+    }
+
+        async function handleBatchFileUpload() {
+      const input = document.getElementById('batchFileInput');
+      if (!input.files.length) return showToast('請先選擇 .CSV、.XLS 或 .XLSX 檔案', 'error');
+      const file = input.files[0];
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      showToast('正在解析北護課表並寫入資料庫，請稍候...', 'info');
+
+      try {
+        const res = await fetch('/api/courses/import', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          return showToast(data.detail || '匯入失敗', 'error');
+        }
+
+        // 重新從資料庫撈取最新全校課程
+        const listRes = await fetch('/api/courses');
+        const dbCourses = await listRes.json();
+        if (dbCourses && dbCourses.length > 0) {
+          COURSES_DATA = dbCourses;
+        }
+
+        state.importLogs.unshift({
+          time: new Date().toLocaleTimeString(),
+          fileName: file.name,
+          total: data.total,
+          inserted: data.inserted,
+          updated: data.updated,
+          failed: data.failed,
+          errors: (data.errors || []).map(e => ({ row: e.row, code: '-', field: '資料格式', reason: e.reason }))
+        });
+
+        const reportBox = document.getElementById('batchImportReport');
+        reportBox.classList.remove('hidden');
+        reportBox.innerHTML = `
+          <div class="font-bold text-botanicalSage">成功寫入正式資料庫！共 ${data.total} 筆｜新增 ${data.inserted} 筆｜更新 ${data.updated} 筆｜失敗 ${data.failed} 筆</div>
+        `;
+        updateAllUI();
+        showToast(`已成功匯入 ${data.inserted + data.updated} 門課程！`, 'success');
+      } catch (err) {
+        showToast('連線後端失敗：' + err.message, 'error');
+      }
+    }
+
+
+    function parseScheduleStr(str) {
+      const dayMap = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6 };
+      const m = str.match(/([一二三四五六1-6])\D*(\d+)(?:\s*[-~～]\s*(\d+))?/);
+      if (!m) return null;
+      const day = dayMap[m[1]];
+      const start = parseInt(m[2], 10);
+      const end = m[3] ? parseInt(m[3], 10) : start;
+      const periods = [];
+      for (let p = start; p <= end; p++) periods.push(p);
+      return [{ day, periods }];
+    }
+
+    function loadCourseToEdit(id) {
+      const c = COURSES_DATA.find(item => item.id === id);
+      if (!c) return;
+      document.getElementById('crudFormTitle').textContent = `修改課程：${c.code} ${c.title}`;
+      document.getElementById('editCourseId').value = c.id;
+      document.getElementById('fSemester').value = c.semester;
+      document.getElementById('fCode').value = c.code;
+      document.getElementById('fDept').value = c.department;
+      document.getElementById('fCredits').value = c.credits;
+      document.getElementById('fTitle').value = c.title;
+      document.getElementById('fTeacher').value = c.instructor;
+      document.getElementById('fClassroom').value = c.location;
+      document.getElementById('fDay').value = c.schedule[0].day;
+      document.getElementById('fPeriods').value = c.schedule[0].periods.join(',');
+      document.getElementById('fCapacity').value = c.capacity;
+      document.getElementById('fStatus').value = c.status;
+    }
+
+    function resetCrudForm() {
+      document.getElementById('crudFormTitle').textContent = '新增開課資訊';
+      document.getElementById('editCourseId').value = '';
+      document.getElementById('fCode').value = '';
+      document.getElementById('fTitle').value = '';
+    }
+
+    function saveCourseForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editCourseId').value;
+      const semester = document.getElementById('fSemester').value.trim();
+      const code = document.getElementById('fCode').value.trim();
+      const department = document.getElementById('fDept').value.trim();
+      const credits = Number(document.getElementById('fCredits').value);
+      const title = document.getElementById('fTitle').value.trim();
+      const instructor = document.getElementById('fTeacher').value.trim();
+      const location = document.getElementById('fClassroom').value.trim();
+      const day = Number(document.getElementById('fDay').value);
+      const periods = document.getElementById('fPeriods').value.split(',').map(n => Number(n.trim())).filter(Boolean);
+      const capacity = Number(document.getElementById('fCapacity').value);
+      const status = document.getElementById('fStatus').value;
+      const schedule = [{ day, periods }];
+
+      const conflict = COURSES_DATA.find(other =>
+        other.id !== editId && other.semester === semester && other.status === 'active' && status === 'active' &&
+        isScheduleOverlap(schedule, other.schedule) &&
+        (other.location === location || other.instructor === instructor)
+      );
+      if (conflict) {
+        showToast(`排課衝突阻擋：與「${conflict.code} ${conflict.title}」發生教室或教師重疊`, 'error');
+        return;
+      }
+
+      if (editId) {
+        const idx = COURSES_DATA.findIndex(c => c.id === editId);
+        const oldC = COURSES_DATA[idx];
+        const beforeStr = `時段 ${formatScheduleText(oldC.schedule)} / ${oldC.credits}學分 / 教室 ${oldC.location}`;
+        const afterStr = `時段 ${formatScheduleText(schedule)} / ${credits}學分 / 教室 ${location}`;
+
+        const timeOrCreditChanged = (formatScheduleText(oldC.schedule) !== formatScheduleText(schedule)) || (oldC.credits !== credits);
+        const notified = timeOrCreditChanged && oldC.enrolled > 0;
+
+        COURSES_DATA[idx] = { ...oldC, semester, code, department, credits, title, instructor, location, schedule, capacity, status };
+        state.auditLogs.unshift({
+          time: new Date().toLocaleTimeString(),
+          code, title, before: beforeStr, after: afterStr, notified
+        });
+
+        if (notified) {
+          showToast(`警告：時段或學分異動！已自動發送通知信給 ${oldC.enrolled} 位已選課學生`, 'error');
+        } else {
+          showToast('課程已修改並寫入異動稽核紀錄', 'success');
+        }
+      } else {
+        COURSES_DATA.push({
+          id: code.replace(/[^A-Za-z0-9]/g, '') + Date.now().toString().slice(-3),
+          semester, code, title, subtitle: 'New Academic Course', department,
+          instructor, credits, type: '專業選修', language: '中文授課',
+          schedule, location, capacity, enrolled: 0, status,
+          image: 'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=900&q=80',
+          summary: '新建立之開課資訊。',
+          isDemoSyllabus: false,
+          objectives: [],
+          textbooks: [],
+          weeklyPlan: [],
+          grading: [],
+          reviews: []
+        });
+        showToast('新課程建立成功', 'success');
+      }
+
+      updateAllUI();
+      switchAdminTab('crud');
+    }
+
+    function deleteCourseAdmin(id) {
+      const c = COURSES_DATA.find(item => item.id === id);
+      if (!c) return;
+      if (c.enrolled > 0) {
+        showToast(`禁止直接刪除：「${c.title}」已有 ${c.enrolled} 位選課名單，請先退選或改設為「停開」`, 'error');
+        return;
+      }
+      COURSES_DATA = COURSES_DATA.filter(item => item.id !== id);
+      updateAllUI();
+      switchAdminTab('crud');
+      showToast('課程已刪除', 'info');
+    }
+
+    function exportCourses(format) {
+      const list = getFilteredCourses();
+      const rows = list.map(c => ({
+        '學期': c.semester, '系所': c.department, '課程代碼': c.code, '課程名稱': c.title,
+        '學分': c.credits, '教師': c.instructor, '節次': formatScheduleText(c.schedule), '教室': c.location
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '課程查詢結果');
+
+      if (format === 'csv') {
+        const csv = '\uFEFF' + XLSX.utils.sheet_to_csv(ws);
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'NTUNHS_Courses.csv';
+        a.click();
+      } else {
+        XLSX.writeFile(wb, 'NTUNHS_Courses.xlsx');
+      }
+      showToast(`已匯出 ${list.length} 筆課程為 .${format.toUpperCase()}`, 'success');
+    }
+
+    // 篩選與搜尋
+    function bindSearch() {
+      const input = document.getElementById('searchInput');
+      input.addEventListener('input', e => {
+        state.searchQuery = e.target.value.trim();
+        document.getElementById('clearSearchBtn').classList.toggle('hidden', !state.searchQuery);
+        renderCourses();
+      });
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      state.searchQuery = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      renderCourses();
+    }
+
+            function renderFilterControls() {
+      const otherDepts = [...new Set(COURSES_DATA.map(c => c.department))]
+        .filter(d => d !== '全部課程')
+        .sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+      const depts = ['全部課程', ...otherDepts];
+
+      const deptSelect = document.getElementById('deptFilterSelect');
+      if (deptSelect) {
+        deptSelect.innerHTML = depts.map(d =>
+          `<option value="${d}" ${state.selectedDept === d ? 'selected' : ''}>${d === '全部課程' ? '全部系所 (全校)' : d}</option>`
+        ).join('');
+      }
+
+      const dbSemesters = [...new Set(COURSES_DATA.map(c => c.semester))].sort().reverse();
+      const semSelect = document.getElementById('semesterFilterSelect');
+      if (semSelect && dbSemesters.length > 0) {
+        semSelect.innerHTML = `<option value="ALL">全部學期</option>` + dbSemesters.map(s =>
+          `<option value="${s}" ${state.selectedSemester === s ? 'selected' : ''}>${s} 學期</option>`
+        ).join('');
+      }
+
+      document.getElementById('langFilterGroup').innerHTML = LANGUAGES.map(lang => `
+        <button onclick="selectLang('${lang}')" class="px-2.5 py-1 rounded-md text-xs transition-all ${
+          state.selectedLang === lang
+            ? 'bg-white dark:bg-darkCard text-espresso dark:text-champagneCream font-semibold border border-hairline dark:border-darkBorder'
+            : 'text-taupeMuted'
+        }">${lang}</button>
+      `).join('');
+    }
+
+
+      const dbSemesters = [...new Set(COURSES_DATA.map(c => c.semester))].sort().reverse();
+      const semSelect = document.getElementById('semesterFilterSelect');
+      if (semSelect && dbSemesters.length > 0) {
+        semSelect.innerHTML = `<option value="ALL">全部學期</option>` + dbSemesters.map(s =>
+          `<option value="${s}" ${state.selectedSemester === s ? 'selected' : ''}>${s} 學期</option>`
+        ).join('');
+      }
+
+      document.getElementById('langFilterGroup').innerHTML = LANGUAGES.map(lang => `
+        <button onclick="selectLang('${lang}')" class="px-2.5 py-1 rounded-md text-xs transition-all ${
+          state.selectedLang === lang
+            ? 'bg-white dark:bg-darkCard text-espresso dark:text-champagneCream font-semibold border border-hairline dark:border-darkBorder'
+            : 'text-taupeMuted'
+        }">${lang}</button>
+      `).join('');
+    
+
+
+    function selectDept(d) { state.selectedDept = d; renderFilterControls(); renderCourses(); }
+    function selectLang(l) { state.selectedLang = l; renderFilterControls(); renderCourses(); }
+    function updateSemesterFilter(v) { state.selectedSemester = v; renderCourses(); }
+    function updateDayFilter(v) { state.selectedDay = v; renderCourses(); }
+    function toggleOnlyAvailable(v) { state.onlyAvailable = v; renderCourses(); }
+    function switchViewMode(m) {
+      state.viewMode = m;
+      document.getElementById('viewGalleryBtn').className = m === 'gallery' ? 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-espresso dark:bg-antiqueGold text-white' : 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-taupeMuted';
+      document.getElementById('viewLedgerBtn').className = m === 'ledger' ? 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-espresso dark:bg-antiqueGold text-white' : 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-taupeMuted';
+      renderCourses();
+    }
+
+    function resetAllFilters() {
+      state.searchQuery = '';
+      state.selectedDept = '全部課程';
+      state.selectedLang = '全部';
+      state.selectedSemester = 'ALL';
+      state.selectedDay = 'ALL';
+      state.onlyAvailable = false;
+      document.getElementById('searchInput').value = '';
+      document.getElementById('semesterFilterSelect').value = 'ALL';
+      document.getElementById('dayFilterSelect').value = 'ALL';
+      document.getElementById('onlyAvailableCheckbox').checked = false;
+      renderFilterControls();
+      renderCourses();
+    }
+
+    function getFilteredCourses() {
+      return COURSES_DATA.filter(c => {
+        if (state.searchQuery) {
+          const q = state.searchQuery.toLowerCase();
+          const matchCode = c.code.toLowerCase() === q;
+          const matchTitle = c.title.toLowerCase().includes(q);
+          const matchTeacher = c.instructor.toLowerCase().includes(q);
+          if (!matchCode && !matchTitle && !matchTeacher) return false;
+        }
+        if (state.selectedDept !== '全部課程' && c.department !== state.selectedDept) return false;
+        if (state.selectedLang !== '全部' && c.language !== state.selectedLang) return false;
+        if (state.selectedSemester !== 'ALL' && c.semester !== state.selectedSemester) return false;
+        if (state.selectedDay !== 'ALL' && !c.schedule.some(s => s.day === Number(state.selectedDay))) return false;
+        if (state.onlyAvailable && (c.status === 'cancelled' || c.enrolled >= c.capacity)) return false;
+        return true;
+      });
+    }
+
+    function formatScheduleText(sched) {
+      return sched.map(s => `${DAY_LABELS[s.day]} 第 ${Math.min(...s.periods)}–${Math.max(...s.periods)} 節`).join('、');
+    }
+
+    function isScheduleOverlap(aList, bList) {
+      for (const a of aList) {
+        for (const b of bList) {
+          if (a.day === b.day && a.periods.some(p => b.periods.includes(p))) return true;
+        }
+      }
+      return false;
+    }
+
+    function renderCourses() {
+      const container = document.getElementById('courseCatalogueContainer');
+      const list = getFilteredCourses();
+      document.getElementById('resultCounter').innerHTML = `共收錄 <strong class="font-garamond text-base font-bold">${list.length}</strong> 門課程`;
+
+      if (state.viewMode === 'gallery') {
+        container.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">${list.map(c => {
+          const isSelected = state.selectedCourseIds.includes(c.id);
+          const remaining = c.capacity - c.enrolled;
+          const isCancelled = c.status === 'cancelled';
+          const avgScore = c.reviews.length ? (c.reviews.reduce((s, r) => s + r.rating, 0) / c.reviews.length).toFixed(1) : 'NEW';
+          return `
+            <article onclick="openCourseDetail('${c.id}')" class="estate-double-frame cursor-pointer bg-white dark:bg-darkCard rounded-2xl border ${isSelected ? 'border-botanicalSage' : 'border-antiqueGold/35'} overflow-hidden flex flex-col justify-between shadow-estate group">
+              <div>
+                <div class="relative h-40 overflow-hidden bg-gradient-to-br from-[#D8C8AE] to-[#A68A5B]">
+                  <img src="${c.image || ''}" alt="${c.title}" onerror="this.style.display='none'" class="estate-img-zoom w-full h-full object-cover" />
+                  <div class="absolute inset-0 bg-gradient-to-t from-espresso/65 via-espresso/15 to-transparent"></div>
+                  <div class="absolute top-3 left-3.5 flex items-center gap-1.5">
+                    <span class="px-2.5 py-0.5 rounded bg-estateIvory/95 border border-antiqueGold/50 font-garamond font-bold text-xs text-espresso">${c.semester} · ${c.code}</span>
+                  </div>
+                  <div class="absolute top-3 right-3.5">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${isCancelled ? 'bg-burgundyAlert text-white' : 'bg-botanicalSage text-white'}">
+                      ${isCancelled ? '已停開' : `★ ${avgScore} (${c.reviews.length})`}
+                    </span>
+                  </div>
+                  <div class="absolute bottom-2.5 left-4 right-4 flex justify-between text-[11px] text-estateIvory">
+                    <span>${c.department}</span>
+                    <span class="font-garamond italic text-antiqueGoldLight">${c.language}</span>
+                  </div>
+                </div>
+                <div class="p-6 pb-4 space-y-3">
+                  <div>
+                    <h3 class="font-serif font-semibold text-lg group-hover:text-antiqueGold transition-colors">${c.title}</h3>
+                    <p class="font-garamond italic text-xs text-taupeMuted mt-0.5">${c.subtitle || ''}</p>
+                  </div>
+                  <div class="flex items-center justify-between py-2 px-3 rounded-xl bg-champagneCream/70 dark:bg-darkSurface border border-hairline dark:border-darkBorder text-xs">
+                    <span class="font-medium">${c.instructor}</span>
+                    <span class="font-garamond font-bold text-base text-antiqueGold">${c.credits.toFixed(1)} 學分</span>
+                  </div>
+                  <p class="text-xs text-taupeMuted line-clamp-2 font-light">${c.summary}</p>
+                </div>
+              </div>
+              <div class="px-6 pb-6 pt-2 space-y-3 text-xs">
+                <div class="pt-3 border-t border-hairline dark:border-darkBorder flex justify-between">
+                  <span class="font-medium">${formatScheduleText(c.schedule)}</span>
+                  <span class="text-taupeMuted">${c.location}</span>
+                </div>
+                <div class="flex justify-between text-[11px] text-taupeMuted">
+                  <span>已登記 ${c.enrolled} / ${c.capacity} 席</span>
+                  <span>餘額 ${Math.max(0, remaining)} 席</span>
+                </div>
+                <div class="flex gap-2 relative z-10">
+                  <button onclick="openCourseDetail('${c.id}', event)" class="px-3.5 py-2 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold font-medium">大綱與評價</button>
+                  <button onclick="toggleCourseSelection('${c.id}', event)" ${isCancelled || (remaining <= 0 && !isSelected) ? 'disabled' : ''} class="flex-1 py-2 rounded-lg font-medium text-white ${isSelected ? 'bg-botanicalSage' : isCancelled || remaining <= 0 ? 'bg-taupeMuted/40 cursor-not-allowed' : 'bg-antiqueGold hover:bg-antiqueGoldDark'}">
+                    ${isSelected ? '✓ 已在課表（移出）' : isCancelled ? '已停開' : remaining <= 0 ? '名額已滿' : '+ 加入預選'}
+                  </button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('')}</div>`;
+      } else {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-darkCard rounded-2xl border border-hairline dark:border-darkBorder overflow-x-auto shadow-estate">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-champagneCream/80 dark:bg-darkSurface border-b border-hairline dark:border-darkBorder text-taupeMuted">
+                <tr><th class="p-3.5">學期/代碼</th><th class="p-3.5">課程名稱</th><th class="p-3.5">教師</th><th class="p-3.5">時段與教室</th><th class="p-3.5">學分</th><th class="p-3.5">評分</th><th class="p-3.5 text-right">操作</th></tr>
+              </thead>
+              <tbody class="divide-y divide-hairline dark:divide-darkBorder">
+                ${list.map(c => {
+                  const isSelected = state.selectedCourseIds.includes(c.id);
+                  const avgScore = c.reviews.length ? (c.reviews.reduce((s, r) => s + r.rating, 0) / c.reviews.length).toFixed(1) : '-';
+                  return `
+                    <tr onclick="openCourseDetail('${c.id}')" class="cursor-pointer hover:bg-champagneCream/40 dark:hover:bg-darkSurface/60">
+                      <td class="p-3.5 font-mono font-bold text-antiqueGold">${c.semester} · ${c.code}</td>
+                      <td class="p-3.5 font-serif font-semibold text-sm">${c.title}</td>
+                      <td class="p-3.5">${c.instructor}</td>
+                      <td class="p-3.5">${formatScheduleText(c.schedule)} · ${c.location}</td>
+                      <td class="p-3.5 font-bold">${c.credits.toFixed(1)}</td>
+                      <td class="p-3.5">★ ${avgScore}</td>
+                      <td class="p-3.5 text-right">
+                        <button onclick="toggleCourseSelection('${c.id}', event)" class="px-3.5 py-1.5 rounded-lg bg-antiqueGold text-white">${isSelected ? '✓ 已選' : '+ 加入'}</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    // =====================================================================
+    // 第一處與第二處核心：課程詳情側滑抽屜分頁、甜甜圈圖、收合進度表與趨勢折線圖
+    // =====================================================================
+    function openCourseDetail(id, event, options = {}) {
+      if (event) event.stopPropagation();
+      const c = COURSES_DATA.find(item => item.id === id);
+      if (!c) return;
+
+      const isNewCourse = state.activeDetailCourseId !== id;
+      state.activeDetailCourseId = id;
+      if (isNewCourse && !options.keepTab) {
+        state.activeDrawerTab = 'plan';
+        state.activeTrendMetric = 'rating';
+        state.weeklyPlanCollapsed = false;
+      }
+
+      document.getElementById('drawerCourseCode').textContent = `${c.semester} · ${c.code}`;
+      document.getElementById('drawerCourseDept').textContent = `${c.department} · ${c.instructor}`;
+
+      const demoBadge = c.isDemoSyllabus
+        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-antiqueGold/15 text-antiqueGoldDark dark:text-antiqueGoldLight border border-antiqueGold/30">示範內容</span>`
+        : `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-champagneCream dark:bg-darkSurface text-taupeMuted border border-hairline dark:border-darkBorder">開課資料</span>`;
+
+      document.getElementById('detailDrawerBody').innerHTML = `
+        <div class="space-y-6">
+          <!-- 課程基本資訊與課程簡介 -->
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="font-serif font-bold text-xl sm:text-2xl">${c.title}</h2>
+              ${demoBadge}
+            </div>
+            <p class="text-xs text-taupeMuted">${formatScheduleText(c.schedule)} ｜ ${c.location} ｜ ${c.credits.toFixed(1)} 學分</p>
+            <div class="p-4 rounded-xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder text-xs sm:text-sm leading-relaxed">
+              <div class="text-[11px] font-semibold text-antiqueGold mb-1">課程簡介</div>
+              ${c.summary || '教師尚未上傳'}
+            </div>
+          </div>
+
+          <!-- 三個分頁列：教學計畫 / 計分方式 / 修課評價 -->
+          <div class="border-b border-hairline dark:border-darkBorder flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
+            <button
+              id="drawerTab-plan"
+              onclick="selectDrawerTab('plan')"
+              class="drawer-tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 transition-all active:scale-95 whitespace-nowrap"
+            >
+              教學計畫
+            </button>
+            <button
+              id="drawerTab-grading"
+              onclick="selectDrawerTab('grading')"
+              class="drawer-tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 transition-all active:scale-95 whitespace-nowrap"
+            >
+              計分方式
+            </button>
+            <button
+              id="drawerTab-reviews"
+              onclick="selectDrawerTab('reviews')"
+              class="drawer-tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 transition-all active:scale-95 whitespace-nowrap"
+            >
+              修課評價 (${c.reviews.length})
+            </button>
+          </div>
+
+          <!-- 分頁內容容器 -->
+          <div id="drawerTabPanelContainer" class="min-h-[260px]"></div>
+        </div>
+      `;
+
+      const isSelected = state.selectedCourseIds.includes(c.id);
+      document.getElementById('detailDrawerFooter').innerHTML = `
+        <span class="text-xs text-taupeMuted">餘額 ${Math.max(0, c.capacity - c.enrolled)} / ${c.capacity} 席</span>
+        <button onclick="toggleCourseSelection('${c.id}'); openCourseDetail('${c.id}', null, { keepTab: true });" class="px-5 py-2 rounded-xl bg-antiqueGold hover:bg-antiqueGoldDark text-white text-xs font-medium transition-transform active:scale-95">
+          ${isSelected ? '移出預選課表' : '加入預選課表'}
+        </button>
+      `;
+
+      const backdrop = document.getElementById('detailDrawerBackdrop');
+      backdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        document.getElementById('detailBackdropOverlay').classList.remove('opacity-0');
+        document.getElementById('detailDrawerPanel').classList.remove('translate-x-full');
+      });
+
+      renderDrawerTabContent(c, options);
+      lucide.createIcons();
+    }
+
+    function selectDrawerTab(tabName) {
+      state.activeDrawerTab = tabName;
+      const c = COURSES_DATA.find(item => item.id === state.activeDetailCourseId);
+      if (!c) return;
+      renderDrawerTabContent(c, { animateTrend: tabName === 'reviews' });
+    }
+
+    function toggleWeeklyPlanCollapse() {
+      state.weeklyPlanCollapsed = !state.weeklyPlanCollapsed;
+      const c = COURSES_DATA.find(item => item.id === state.activeDetailCourseId);
+      if (c) renderDrawerTabContent(c, { keepTab: true });
+    }
+
+    function renderDrawerTabContent(course, options = {}) {
+      // 銷毀舊圖表實例避免尺寸或重疊問題
+      if (trendChart) { trendChart.destroy(); trendChart = null; }
+      if (radarChart) { radarChart.destroy(); radarChart = null; }
+      if (gradingDoughnutChart) { gradingDoughnutChart.destroy(); gradingDoughnutChart = null; }
+
+      // 更新分頁按鈕樣式
+      ['plan', 'grading', 'reviews'].forEach(t => {
+        const btn = document.getElementById(`drawerTab-${t}`);
+        if (!btn) return;
+        const active = state.activeDrawerTab === t;
+        btn.className = `drawer-tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 transition-all active:scale-95 whitespace-nowrap ${
+          active
+            ? 'border-antiqueGold text-antiqueGold font-semibold'
+            : 'border-transparent text-taupeMuted hover:text-espresso dark:hover:text-white'
+        }`;
+      });
+
+      const container = document.getElementById('drawerTabPanelContainer');
+      const hasPlanData = (course.objectives && course.objectives.length > 0) ||
+                          (course.textbooks && course.textbooks.length > 0) ||
+                          (course.weeklyPlan && course.weeklyPlan.length > 0);
+
+      if (state.activeDrawerTab === 'plan') {
+        if (!hasPlanData) {
+          container.innerHTML = `
+            <div class="p-8 rounded-2xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder text-center space-y-2">
+              <div class="font-serif font-semibold text-base text-taupeMuted">教師尚未上傳</div>
+              <p class="text-xs text-taupeMuted">此課程目前尚未登錄課程目標、參考書目與逐週進度表。</p>
+            </div>
+          `;
+          return;
+        }
+
+        const demoTag = course.isDemoSyllabus
+          ? `<span class="ml-2 px-2 py-0.5 rounded-full text-[10px] bg-antiqueGold/15 text-antiqueGoldDark dark:text-antiqueGoldLight">示範內容</span>`
+          : '';
+
+        container.innerHTML = `
+          <div class="space-y-5">
+            <!-- 課程目標 -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder space-y-2.5">
+              <h3 class="font-serif font-bold text-sm sm:text-base flex items-center">
+                <span>課程目標</span>${demoTag}
+              </h3>
+              ${course.objectives && course.objectives.length ? `
+                <ol class="list-decimal pl-5 space-y-1.5 text-xs sm:text-sm leading-relaxed text-espresso/90 dark:text-champagneCream/90">
+                  ${course.objectives.map(obj => `<li>${obj}</li>`).join('')}
+                </ol>
+              ` : `<p class="text-xs text-taupeMuted">教師尚未上傳</p>`}
+            </div>
+
+            <!-- 教科書與參考資料 -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder space-y-2.5">
+              <h3 class="font-serif font-bold text-sm sm:text-base flex items-center">
+                <span>教科書與參考資料</span>${demoTag}
+              </h3>
+              ${course.textbooks && course.textbooks.length ? `
+                <ul class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm leading-relaxed text-espresso/90 dark:text-champagneCream/90">
+                  ${course.textbooks.map(tb => `<li>${tb}</li>`).join('')}
+                </ul>
+              ` : `<p class="text-xs text-taupeMuted">教師尚未上傳</p>`}
+            </div>
+
+            <!-- 可收合逐週進度表 -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-serif font-bold text-sm sm:text-base flex items-center">
+                  <span>逐週進度表</span>${demoTag}
+                </h3>
+                <button
+                  type="button"
+                  onclick="toggleWeeklyPlanCollapse()"
+                  class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-champagneCream/80 dark:bg-darkSurface border border-hairline dark:border-darkBorder text-xs font-medium hover:border-antiqueGold transition-transform active:scale-95"
+                >
+                  <i data-lucide="${state.weeklyPlanCollapsed ? 'chevron-down' : 'chevron-up'}" class="w-3.5 h-3.5 text-antiqueGold"></i>
+                  <span>${state.weeklyPlanCollapsed ? '展開進度表' : '收合進度表'}</span>
+                </button>
+              </div>
+
+              ${!state.weeklyPlanCollapsed ? (
+                course.weeklyPlan && course.weeklyPlan.length ? `
+                  <div class="overflow-x-auto border border-hairline dark:border-darkBorder rounded-xl">
+                    <table class="w-full text-left text-xs">
+                      <thead class="bg-champagneCream/80 dark:bg-darkSurface border-b border-hairline dark:border-darkBorder text-taupeMuted">
+                        <tr>
+                          <th class="p-2.5 w-28">週次</th>
+                          <th class="p-2.5">主題</th>
+                          <th class="p-2.5 w-36">教學方式</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-hairline dark:divide-darkBorder">
+                        ${course.weeklyPlan.map(w => `
+                          <tr>
+                            <td class="p-2.5 font-mono font-semibold text-antiqueGold whitespace-nowrap">${w.week}</td>
+                            <td class="p-2.5">${w.topic}</td>
+                            <td class="p-2.5 text-taupeMuted">${w.method}</td>
+                          </tr>
+                        `).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                ` : `<p class="text-xs text-taupeMuted">教師尚未上傳</p>`
+              ) : `
+                <div class="text-xs text-taupeMuted py-1">已收合逐週進度表（共 ${course.weeklyPlan?.length || 0} 個階段），點擊右上方按鈕可展開檢視。</div>
+              `}
+            </div>
+          </div>
+        `;
+        lucide.createIcons();
+      } else if (state.activeDrawerTab === 'grading') {
+        const items = Array.isArray(course.grading) ? course.grading : [];
+        if (items.length === 0) {
+          container.innerHTML = `
+            <div class="p-8 rounded-2xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder text-center space-y-2">
+              <div class="font-serif font-semibold text-base text-taupeMuted">教師尚未上傳</div>
+              <p class="text-xs text-taupeMuted">此課程尚未提供評分項目與比例明細。</p>
+            </div>
+          `;
+          return;
+        }
+
+        const totalPct = items.reduce((sum, item) => sum + Number(item.percentage || 0), 0);
+        const isValid100 = Math.abs(totalPct - 100) < 0.001;
+        const demoTag = course.isDemoSyllabus
+          ? `<span class="ml-2 px-2 py-0.5 rounded-full text-[10px] bg-antiqueGold/15 text-antiqueGoldDark dark:text-antiqueGoldLight">示範內容</span>`
+          : '';
+
+        container.innerHTML = `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-serif font-bold text-sm sm:text-base flex items-center">
+                <span>計分方式與配分比例</span>${demoTag}
+              </h3>
+              <span class="px-2.5 py-1 rounded-full text-xs font-mono font-semibold ${
+                isValid100
+                  ? 'bg-botanicalSage/15 text-botanicalSage dark:text-emerald-300'
+                  : 'bg-burgundyAlert/15 text-burgundyAlert'
+              }">
+                比例合計：${totalPct}% ${isValid100 ? '（符合 100%）' : '（需調整為 100%）'}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+              <div class="p-4 rounded-2xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder h-60 flex items-center justify-center">
+                <canvas id="gradingDoughnutCanvas"></canvas>
+              </div>
+
+              <div class="overflow-x-auto border border-hairline dark:border-darkBorder rounded-2xl bg-white dark:bg-darkCard">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-champagneCream/80 dark:bg-darkSurface border-b border-hairline dark:border-darkBorder text-taupeMuted">
+                    <tr>
+                      <th class="p-3">評分項目</th>
+                      <th class="p-3 w-20 text-right">百分比</th>
+                      <th class="p-3">說明</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-hairline dark:divide-darkBorder">
+                    ${items.map((g, idx) => {
+                      const dotColors = document.documentElement.classList.contains('dark') ? ['#FAFAFA', '#A1A1AA', '#71717A', '#D4D4D8', '#52525B'] : ['#A68A5B', '#4E6354', '#8C3B3B', '#686058', '#C8A97E'];
+                      return `
+                        <tr>
+                          <td class="p-3 font-medium">
+                            <span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background:${dotColors[idx % dotColors.length]}"></span>
+                            ${g.item}
+                          </td>
+                          <td class="p-3 text-right font-mono font-bold text-antiqueGold">${g.percentage}%</td>
+                          <td class="p-3 text-taupeMuted">${g.note || ''}</td>
+                        </tr>
+                      `;
+                    }).join('')}
+                    <tr class="bg-champagneCream/50 dark:bg-darkSurface/60 font-semibold">
+                      <td class="p-3">合計</td>
+                      <td class="p-3 text-right font-mono ${isValid100 ? 'text-botanicalSage' : 'text-burgundyAlert'}">${totalPct}%</td>
+                      <td class="p-3 text-[11px] text-taupeMuted">${isValid100 ? '配分總計 100%' : '配分總計非 100%'}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+
+        setTimeout(() => renderGradingDoughnut(items), 30);
+      } else if (state.activeDrawerTab === 'reviews') {
+        const isRatingSelected = state.activeTrendMetric === 'rating';
+        const demoTag = course.isDemoSyllabus
+          ? `<span class="ml-2 px-2 py-0.5 rounded-full text-[10px] bg-antiqueGold/15 text-antiqueGoldDark dark:text-antiqueGoldLight">示範內容</span>`
+          : '';
+
+        container.innerHTML = `
+          <div class="space-y-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- 歷學期評分趨勢折線圖（無內建圖例，改用上方滑動指示器雙按鈕切換） -->
+              <div class="p-4 rounded-2xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-antiqueGold flex items-center">
+                    <span>歷學期評分趨勢</span>${demoTag}
+                  </span>
+                </div>
+
+                <!-- 滑動底色指示器切換按鈕：整體推薦 / 給分甜度 -->
+                <div class="relative grid grid-cols-2 p-1 rounded-xl bg-champagneCream dark:bg-darkSurface border border-hairline dark:border-darkBorder">
+                  <div
+                    id="trendSlidingThumb"
+                    class="absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-lg transition-transform duration-300 ease-out pointer-events-none shadow-xs ${
+                      isRatingSelected ? 'translate-x-0 bg-antiqueGold' : 'translate-x-full bg-botanicalSage'
+                    }"
+                  ></div>
+                  <button
+                    type="button"
+                    onclick="switchTrendMetric('rating')"
+                    class="relative z-10 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 active:scale-95 ${
+                      isRatingSelected ? 'text-white font-semibold' : 'text-taupeMuted hover:text-espresso dark:hover:text-white'
+                    }"
+                  >
+                    整體推薦
+                  </button>
+                  <button
+                    type="button"
+                    onclick="switchTrendMetric('sweetness')"
+                    class="relative z-10 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 active:scale-95 ${
+                      !isRatingSelected ? 'text-white font-semibold' : 'text-taupeMuted hover:text-espresso dark:hover:text-white'
+                    }"
+                  >
+                    給分甜度
+                  </button>
+                </div>
+
+                <div id="trendChartSweepWrapper" class="h-44 ${options.animateTrend ? 'chart-sweep-anim' : ''}">
+                  <canvas id="trendLineChart"></canvas>
+                </div>
+              </div>
+
+              <!-- 四維度雷達圖 -->
+              <div class="p-4 rounded-2xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder space-y-2">
+                <div class="text-xs font-semibold text-botanicalSage flex items-center">
+                  <span>課程四維度指標雷達圖</span>${demoTag}
+                </div>
+                <div class="h-52"><canvas id="dimensionRadarChart"></canvas></div>
+              </div>
+            </div>
+
+            <!-- 發表評價表單 -->
+            <form onsubmit="submitCourseReview(event)" class="p-4 rounded-2xl bg-champagneCream/60 dark:bg-darkCard border border-hairline dark:border-darkBorder space-y-3 text-xs">
+              <div class="font-bold">發表修課評價（需登入帳號）</div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <label>整體推薦<input id="rvRating" type="number" min="1" max="5" value="5" class="w-full mt-1 p-1.5 rounded bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" /></label>
+                <label>給分甜度<input id="rvSweet" type="number" min="1" max="5" value="5" class="w-full mt-1 p-1.5 rounded bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" /></label>
+                <label>課程涼度<input id="rvWork" type="number" min="1" max="5" value="4" class="w-full mt-1 p-1.5 rounded bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" /></label>
+                <label>教學清晰<input id="rvClarity" type="number" min="1" max="5" value="5" class="w-full mt-1 p-1.5 rounded bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" /></label>
+              </div>
+              <textarea id="rvComment" rows="2" required placeholder="寫下你的修課心得、給分方式或作業建議..." class="w-full p-2.5 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder"></textarea>
+              <button type="submit" class="px-4 py-2 rounded-lg bg-botanicalSage text-white font-medium transition-transform active:scale-95">送出評價並更新圖表</button>
+            </form>
+
+            <!-- 學生心得列表 -->
+            <div class="space-y-2.5">
+              <div class="font-serif font-bold text-sm">修課學生評價紀錄（${course.reviews.length} 則）</div>
+              ${course.reviews.length ? course.reviews.map(r => `
+                <div class="p-3.5 rounded-xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder text-xs space-y-1">
+                  <div class="flex justify-between text-taupeMuted">
+                    <span>${r.dept} · 匿名同學（${r.semester}）</span>
+                    <span class="text-antiqueGold font-bold">推薦 ${r.rating}★ ｜ 甜度 ${r.sweetness}★ ｜ 涼度 ${r.workload}★</span>
+                  </div>
+                  <p class="pt-1">${r.comment}</p>
+                </div>
+              `).join('') : `<div class="p-4 rounded-xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder text-xs text-taupeMuted text-center">目前尚無學生評價紀錄</div>`}
+            </div>
+          </div>
+        `;
+
+        setTimeout(() => renderReviewCharts(course, { animateTrend: options.animateTrend }), 30);
+      }
+    }
+
+    function switchTrendMetric(metric) {
+      state.activeTrendMetric = metric;
+      const c = COURSES_DATA.find(item => item.id === state.activeDetailCourseId);
+      if (!c) return;
+
+      const thumb = document.getElementById('trendSlidingThumb');
+      if (thumb) {
+        thumb.className = `absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-lg transition-transform duration-300 ease-out pointer-events-none shadow-xs ${
+          metric === 'rating' ? 'translate-x-0 bg-antiqueGold' : 'translate-x-full bg-botanicalSage'
+        }`;
+      }
+
+      renderDrawerTabContent(c, { keepTab: true, animateTrend: true });
+    }
+
+    function renderGradingDoughnut(items) {
+      const canvas = document.getElementById('gradingDoughnutCanvas');
+      if (!canvas) return;
+      if (gradingDoughnutChart) gradingDoughnutChart.destroy();
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const txtColor = isDark ? '#FAFAFA' : '#231F20';
+      const borderCol = isDark ? '#18181B' : '#FFFFFF';
+      const palette = isDark ? ['#FAFAFA', '#A1A1AA', '#71717A', '#D4D4D8', '#52525B'] : ['#A68A5B', '#4E6354', '#8C3B3B', '#686058', '#C8A97E'];
+
+      gradingDoughnutChart = new Chart(canvas.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: items.map(i => i.item),
+          datasets: [{
+            data: items.map(i => Number(i.percentage || 0)),
+            backgroundColor: items.map((_, idx) => palette[idx % palette.length]),
+            borderColor: borderCol,
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { color: txtColor, boxWidth: 10, font: { size: 10 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderReviewCharts(course, options = {}) {
+      const trendCanvas = document.getElementById('trendLineChart');
+      const radarCanvas = document.getElementById('dimensionRadarChart');
+      if (!trendCanvas || !radarCanvas) return;
+
+      if (trendChart) trendChart.destroy();
+      if (radarChart) radarChart.destroy();
+
+      const wrapper = document.getElementById('trendChartSweepWrapper');
+      if (wrapper && options.animateTrend) {
+        wrapper.classList.remove('chart-sweep-anim');
+        void wrapper.offsetWidth;
+        wrapper.classList.add('chart-sweep-anim');
+      }
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const txtColor = isDark ? '#FAFAFA' : '#231F20';
+      const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+
+      const metric = state.activeTrendMetric === 'sweetness' ? 'sweetness' : 'rating';
+      const metricLabel = metric === 'rating' ? '整體推薦' : '給分甜度';
+      const strokeColor = metric === 'rating' ? (isDark ? '#FAFAFA' : '#A68A5B') : (isDark ? '#A1A1AA' : '#4E6354');
+
+      const bySem = {};
+      course.reviews.forEach(r => {
+        if (!bySem[r.semester]) bySem[r.semester] = [];
+        bySem[r.semester].push(Number(r[metric]));
+      });
+      const semLabels = Object.keys(bySem).sort();
+      const seriesData = semLabels.length
+        ? semLabels.map(s => Number((bySem[s].reduce((a, b) => a + b, 0) / bySem[s].length).toFixed(2)))
+        : [0];
+
+      trendChart = new Chart(trendCanvas.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: semLabels.length ? semLabels : ['115-1'],
+          datasets: [{
+            label: metricLabel,
+            data: seriesData,
+            borderColor: strokeColor,
+            backgroundColor: strokeColor,
+            pointBackgroundColor: strokeColor,
+            pointRadius: 4,
+            borderWidth: 2.5,
+            tension: 0.3,
+            fill: false
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {
+            duration: options.animateTrend ? 650 : 300
+          },
+          scales: {
+            y: { min: 1, max: 5, ticks: { color: txtColor }, grid: { color: gridColor } },
+            x: { ticks: { color: txtColor }, grid: { color: gridColor } }
+          },
+          plugins: {
+            legend: { display: false } // 關閉 Chart.js 內建圖例
+          }
+        }
+      });
+
+      const count = course.reviews.length || 1;
+      const avg = key => Number((course.reviews.reduce((s, r) => s + r[key], 0) / count).toFixed(2));
+      radarChart = new Chart(radarCanvas.getContext('2d'), {
+        type: 'radar',
+        data: {
+          labels: ['整體推薦', '給分甜度', '課程涼度', '教學清晰'],
+          datasets: [{
+            label: '平均指標',
+            data: course.reviews.length ? [avg('rating'), avg('sweetness'), avg('workload'), avg('clarity')] : [0, 0, 0, 0],
+            borderColor: isDark ? '#FAFAFA' : '#A68A5B',
+            backgroundColor: isDark ? 'rgba(250, 250, 250, 0.25)' : 'rgba(166, 138, 91, 0.25)'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            r: {
+              min: 0,
+              max: 5,
+              ticks: { display: false },
+              pointLabels: { color: txtColor, font: { size: 10 } },
+              grid: { color: gridColor }
+            }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+        async function submitCourseReview(event) {
+      event.preventDefault();
+      if (!state.currentUser) {
+        showToast('請先登入帳號後再發表修課評價', 'error');
+        handleAuthClick();
+        return;
+      }
+
+      const course = COURSES_DATA.find(c => c.id === state.activeDetailCourseId);
+      if (!course) return;
+
+      const payload = {
+        dept: state.currentUser.department || course.department || '全校學生',
+        semester: course.semester || '115-1',
+        rating: Number(document.getElementById('rvRating').value || 5),
+        sweetness: Number(document.getElementById('rvSweet').value || 5),
+        workload: Number(document.getElementById('rvWork').value || 4),
+        clarity: Number(document.getElementById('rvClarity').value || 5),
+        comment: document.getElementById('rvComment').value.trim()
+      };
+
+      if (!payload.comment) {
+        showToast('請填寫修課心得內容', 'error');
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/courses/${encodeURIComponent(course.id)}/reviews`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const savedReview = await res.json();
+        if (!res.ok) throw new Error(savedReview.detail || '送出評價失敗');
+
+        course.reviews.unshift(savedReview);
+        renderDrawerTabContent(course, { animateTrend: true });
+        showToast('評價已成功儲存至資料庫並更新圖表！', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+
+    function closeCourseDetail() {
+      if (trendChart) { trendChart.destroy(); trendChart = null; }
+      if (radarChart) { radarChart.destroy(); radarChart = null; }
+      if (gradingDoughnutChart) { gradingDoughnutChart.destroy(); gradingDoughnutChart = null; }
+      state.activeDetailCourseId = null;
+
+      document.getElementById('detailBackdropOverlay').classList.add('opacity-0');
+      document.getElementById('detailDrawerPanel').classList.add('translate-x-full');
+      setTimeout(() => document.getElementById('detailDrawerBackdrop').classList.add('hidden'), 350);
+    }
+
+    // 模擬週課表與衝堂偵測
+    function toggleCourseSelection(courseId, event) {
+      if (event) event.stopPropagation();
+      const course = COURSES_DATA.find(c => c.id === courseId);
+      if (!course) return;
+
+      if (state.selectedCourseIds.includes(courseId)) {
+        state.selectedCourseIds = state.selectedCourseIds.filter(id => id !== courseId);
+        updateAllUI();
+        showToast(`已移出預選課表：「${course.title}」`, 'info');
+        return;
+      }
+
+      const conflicts = state.selectedCourseIds
+        .map(id => COURSES_DATA.find(c => c.id === id))
+        .filter(existing => existing && isScheduleOverlap(course.schedule, existing.schedule));
+
+      if (conflicts.length > 0) {
+        state.pendingConflictSwap = { newId: course.id, conflictIds: conflicts.map(c => c.id) };
+        document.getElementById('conflictMessage').textContent = `欲加入的「${course.title}」與現有課表時段重疊：`;
+        document.getElementById('conflictDetailBox').innerHTML = conflicts.map(c => `<div>• [${c.code}] ${c.title}（${formatScheduleText(c.schedule)}）</div>`).join('');
+        document.getElementById('replaceConflictBtn').onclick = () => {
+          state.selectedCourseIds = state.selectedCourseIds.filter(id => !state.pendingConflictSwap.conflictIds.includes(id)).concat(state.pendingConflictSwap.newId);
+          closeModal('conflictModal');
+          updateAllUI();
+          showToast('已取代衝堂課程並更新課表', 'success');
+        };
+        openModal('conflictModal');
+        return;
+      }
+
+      state.selectedCourseIds.push(courseId);
+      updateAllUI();
+      showToast(`已加入預選課表：「${course.title}」`, 'success');
+    }
+
+    function openTimetableDrawer() {
+      renderTimetableGrid();
+      const d = document.getElementById('timetable-drawer');
+      d.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        document.getElementById('timetable-backdrop').classList.remove('opacity-0');
+        document.getElementById('timetable-panel').classList.remove('translate-x-full');
+      });
+    }
+
+    function closeTimetableDrawer() {
+      document.getElementById('timetable-backdrop').classList.add('opacity-0');
+      document.getElementById('timetable-panel').classList.add('translate-x-full');
+      setTimeout(() => document.getElementById('timetable-drawer').classList.add('hidden'), 350);
+    }
+
+    function renderTimetableGrid() {
+      const showSat = document.getElementById('toggle-saturday').checked;
+      const days = showSat ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5];
+      const enrolled = COURSES_DATA.filter(c => state.selectedCourseIds.includes(c.id));
+      const totalCr = enrolled.reduce((s, c) => s + c.credits, 0);
+      document.getElementById('drawer-summary-pill').textContent = `${enrolled.length} 門課 · ${totalCr} 學分`;
+
+      document.getElementById('timetable-thead').innerHTML = `
+        <tr class="border-b border-hairline dark:border-darkBorder bg-champagneCream/60 dark:bg-darkSurface">
+          <th class="w-24 p-2.5 border-r border-hairline dark:border-darkBorder font-mono text-[11px]">PERIOD</th>
+          ${days.map(d => `<th class="p-2.5 border-r last:border-r-0 border-hairline dark:border-darkBorder text-center font-serif">${DAY_LABELS[d]}</th>`).join('')}
+        </tr>
+      `;
+
+      const skip = new Set();
+      const startMap = new Map();
+      enrolled.forEach(c => {
+        c.schedule.forEach(s => {
+          if (!days.includes(s.day)) return;
+          const ps = [...s.periods].sort((a, b) => a - b);
+          startMap.set(`${s.day}-${ps[0]}`, { course: c, span: ps.length });
+          for (let i = 1; i < ps.length; i++) skip.add(`${s.day}-${ps[0] + i}`);
+        });
+      });
+
+      let html = '';
+      for (let p = 1; p <= 10; p++) {
+        if (p === 5) {
+          html += `<tr class="border-y border-hairline dark:border-darkBorder bg-champagneCream/40 dark:bg-darkSurface/50"><td colspan="${days.length + 1}" class="py-1.5 text-center font-mono text-[10px] tracking-widest text-taupeMuted">NOON INTERMISSION // 12:10 - 13:20</td></tr>`;
+        }
+        html += `<tr class="border-b border-hairline dark:border-darkBorder">
+          <td class="p-2 border-r border-hairline dark:border-darkBorder text-center font-mono">
+            <div class="font-bold">${String(p).padStart(2, '0')}</div>
+            <div class="text-[9px] text-taupeMuted">${PERIOD_TIMES[p - 1].time}</div>
+          </td>`;
+        days.forEach(d => {
+          const key = `${d}-${p}`;
+          if (skip.has(key)) return;
+          if (startMap.has(key)) {
+            const { course, span } = startMap.get(key);
+            html += `
+              <td rowspan="${span}" class="p-1.5 border-r last:border-r-0 border-hairline dark:border-darkBorder align-top">
+                <div class="h-full p-2 rounded-lg bg-champagneCream dark:bg-darkSurface border border-antiqueGold/50 flex flex-col justify-between">
+                  <div>
+                    <div class="font-mono text-[10px] font-bold text-antiqueGold">${course.code}</div>
+                    <div class="font-serif font-bold text-xs mt-0.5">${course.title}</div>
+                  </div>
+                  <div class="text-[10px] text-taupeMuted mt-2">${course.location}</div>
+                </div>
+              </td>`;
+          } else {
+            html += `<td class="p-1.5 border-r last:border-r-0 border-hairline dark:border-darkBorder h-12"></td>`;
+          }
+        });
+        html += `</tr>`;
+      }
+      document.getElementById('timetable-tbody').innerHTML = html;
+    }
+
+    function copyTimetableText() {
+      const enrolled = COURSES_DATA.filter(c => state.selectedCourseIds.includes(c.id));
+      if (!enrolled.length) return showToast('課表目前為空', 'info');
+      const lines = [
+        '【國立臺北護理健康大學 115-1 學期個人模擬週課表】',
+        ...enrolled.map(c => `• [${c.code}] ${c.title} (${c.credits}學分) — ${c.instructor} | ${formatScheduleText(c.schedule)} @ ${c.location}`)
+      ];
+      navigator.clipboard?.writeText(lines.join('\n'));
+      showToast('純文字課表已複製至剪貼簿', 'success');
+    }
+
+        function applyRoleWorkspace() {
+      const isAdmin = state.currentUser && state.currentUser.role === 'admin';
+      const studentWorkspace = document.getElementById('courseCatalogSection') || document.querySelector('main');
+      const adminDrawer = document.getElementById('adminModal') || document.getElementById('adminPanel');
+
+      // 切換頂部導覽列身分徽章與按鈕
+      const adminBtn = document.getElementById('openAdminBtn');
+      if (adminBtn) {
+        adminBtn.classList.toggle('hidden', !isAdmin);
+      }
+
+      // 若為管理者登入，自動展開後台管理介面並鎖定管理視角
+      if (isAdmin && typeof openAdminModal === 'function') {
+        openAdminModal();
+      }
+    }
+
+    function updateAllUI() {
+      const totalCr = state.selectedCourseIds.reduce((s, id) => {
+        const found = COURSES_DATA.find(c => c.id === id);
+        return s + (found ? found.credits : 0);
+      }, 0);
+      document.getElementById('headerCreditCount').textContent = totalCr.toFixed(1);
+      document.getElementById('plannerBadgeCount').textContent = state.selectedCourseIds.length;
+
+      const adminBtn = document.getElementById('adminPanelBtn');
+      const idleBadge = document.getElementById('sessionIdleIndicator');
+      if (state.currentUser) {
+        document.getElementById('authBtnText').textContent = state.currentUser.name;
+        idleBadge.classList.remove('hidden');
+        idleBadge.classList.add('lg:inline-flex');
+        if (state.currentUser.role === 'admin') {
+          adminBtn.classList.remove('hidden');
+          adminBtn.classList.add('inline-flex');
+        } else {
+          adminBtn.classList.add('hidden');
+        }
+      } else {
+        document.getElementById('authBtnText').textContent = '登入';
+        adminBtn.classList.add('hidden');
+        idleBadge.classList.add('hidden');
+      }
+
+      renderFilterControls();
+      renderCourses();
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      lucide.createIcons();
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const bg = type === 'success' ? 'bg-botanicalSage text-white' : type === 'error' ? 'bg-burgundyAlert text-white' : 'bg-espresso text-white';
+      el.className = `toast-anim pointer-events-auto px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm ${bg}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+  </script>
+<div id="cp-dialog" class="cp-modal cp-hidden"></div>
+<script>
+/* Campus Portal extension. All private data and transactions are explicitly local demo data. */
+(() => {
+ const links={iclass:'https://iclass.ntunhs.edu.tw/',portfolio:'https://system8.ntunhs.edu.tw/myNTUNHS_student/Modules/Main/Index_student.aspx?first=true',library:'https://ntunhs.ent.sirsi.net/client/zh_TW/lib',calendar:'https://reg-acad.ntunhs.edu.tw/p/412-1039-255.php?Lang=zh-tw',leave:'https://assistance-osa.ntunhs.edu.tw/p/404-1042-57493.php',micro:'https://microclass.ntunhs.edu.tw/',rooms:'https://cbsjgs.ntunhs.edu.tw/',student:'https://www.ntunhs.edu.tw/p/412-1000-119.php?Lang=zh-tw',imedia:'https://imedia.ntunhs.edu.tw/',mail:'https://webmail.ntunhs.edu.tw/'};
+ const $=id=>document.getElementById(id), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const icon=n=>`<i data-lucide="${n}"></i>`, act=(label,action,arg='',primary=false)=>`<button type="button" class="cp-btn ${primary?'primary':''}" data-cp="${action}" data-arg="${esc(arg)}">${label}</button>`, link=(name,key)=>`<a class="cp-btn" href="${links[key]}" target="_blank" rel="noopener noreferrer">${esc(name)} ${icon('external-link')}</a>`;
+ const date=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`, plus=(n,base=new Date())=>{let d=new Date(base);d.setDate(d.getDate()+n);return date(d)}, today=date();
+ const source=()=>COURSES_DATA.filter(c=>c.semester==='115-1'&&c.status==='active'), course=id=>COURSES_DATA.find(c=>c.id===id), ct=id=>course(id)?.title||'課程已移除';
+ const formal=()=>['NUR101','HCM302','GEN118'].map(course).filter(Boolean), allowed=()=>state.currentUser?.role==='student';
+ const tabs=[['home','layout-dashboard','個人首頁'],['catalogue','search','課程查詢'],['learning','graduation-cap','學習中心'],['library','library-big','圖書資源'],['calendar','calendar-days','校園行事曆'],['services','landmark','校務服務'],['notifications','bell','通知中心']];
+ let view='home', sub='courses', libMode='all', query='', filterCourse='all', calMonth=new Date(), calDay=today, calMode='month', noticesFilter='all', db=null, dbKey='';
+ const initial=()=>({assignments:[{id:'a1',course:'NUR101',title:'臨床評估個案報告',due:plus(2),file:''},{id:'a2',course:'HCM302',title:'長照政策分析簡報',due:plus(5),file:''},{id:'a3',course:'GEN118',title:'生命倫理閱讀反思',due:plus(8),file:''}],loans:[{id:'NUR101:0',due:plus(6),renewed:false},{id:'GEN118:0',due:plus(12),renewed:false}],reservations:[],leaves:[],micro:[],rooms:[],events:[],read:[],extra:[]});
+ function data(){const key=state.currentUser?.accountId||'';if(key!==dbKey||!db){dbKey=key;db=initial();if(key)try{const stored=localStorage.getItem('ntunhs_campus_v1_'+key);if(stored)db={...db,...JSON.parse(stored)}}catch(e){}}return db}
+ function save(){if(dbKey)try{localStorage.setItem('ntunhs_campus_v1_'+dbKey,JSON.stringify(db))}catch(e){showToast('瀏覽器無法儲存，變更僅保留至關閉頁面','info')}}
+ function notify(title,desc,src){data().extra.unshift({id:'n'+Date.now()+Math.random().toString(36).slice(2,6),title,desc,src});save()}
+ function notices(){const d=data();return [...d.extra,...d.assignments.filter(a=>!a.file).map(a=>({id:a.id,title:a.title,desc:ct(a.course)+'・'+a.due+' 截止',src:'iClass'})),...d.loans.map(b=>({id:'loan'+b.id,title:'圖書借閱提醒',desc:(book(b.id)?.title||'書籍')+'・'+b.due+' 到期',src:'圖書館'})),{id:'news1',title:'學期課程資訊提醒',desc:'請確認正式課表及課程教材（示範公告）',src:'教務處'}]}
+ function books(){return source().flatMap(c=>(c.textbooks||[]).map((title,i)=>({id:c.id+':'+i,title,course:c.id,location:i===0?'總圖書館 3F・示範館藏':'總圖書館 4F・示範館藏',total:i===0?3:2,available:i===0?2:0})))}
+ const book=id=>books().find(b=>b.id===id);
+ function requireStudent(){if(allowed())return true;if(!state.currentUser){handleAuthClick();showToast('請使用學生體驗帳號登入（請勿輸入真實密碼）','info')}else showToast('此為學生個人服務，請切換學生體驗帳號','info');return false}
+ const heading=(k,title,desc,actions='')=>`<div class="cp-top"><div><div class="cp-kicker">${k}</div><h2 class="cp-title">${title}</h2><p class="cp-muted">${desc}</p></div><div class="cp-actions">${actions}</div></div>`;
+ const card=(title,content,ic='')=>`<section class="cp-card"><h3>${ic?icon(ic):''}${title}</h3>${content}</section>`;
+ const row=(title,desc,actions='',tag='')=>`<div class="cp-row"><div class="cp-grow"><div class="cp-label">${esc(title)} ${tag}</div><p class="cp-muted">${esc(desc)}</p></div><div class="cp-actions">${actions}</div></div>`;
+ const empty=t=>`<div class="cp-empty">${esc(t)}</div>`;
+ const note='<div class="cp-note">原型展示 · 校方 API 尚未接通；所有個人資料、館藏狀態、日期與操作結果皆為本機模擬，不會寫入校方系統。請勿輸入真實帳密或個資。</div>';
+ const locked=()=>card('學生個人服務',`<p class="cp-muted mb-4">${state.currentUser?'目前為非學生角色。請登出後切換學生體驗帳號。':'登入學生體驗帳號後，即可查看模擬正式課表、待繳作業、學分及借閱紀錄。'}</p>${act(state.currentUser?'帳號設定／登出':'學生體驗登入','login','',true)}`,'lock-keyhole');
+ function setView(v){view=v;document.querySelectorAll('[data-cp-tab]').forEach(b=>{if(b.dataset.cpTab===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('catalogueSection').classList.toggle('cp-hidden',v!=='catalogue');$('cp-original-hero').classList.toggle('cp-hidden',v!=='catalogue');$('cp-root').classList.toggle('cp-hidden',v==='catalogue');render();window.scrollTo({top:0,behavior:'smooth'})}
+ function render(){if(!$('cp-root'))return;const d=data();let n=allowed()?notices().filter(x=>!d.read.includes(x.id)).length:0;$('cp-notice-count').textContent=n?' '+n:'';if(view==='catalogue')return;let body=note;body+=({home,learning,library,calendar,services,notifications})[view]?.()||'';$('cp-root').innerHTML=body+'<div class="cp-foot">NTUNHS SMART CAMPUS · 課堂展示原型 · '+`<a href="${links.student}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">校方正式服務入口</a>`+'</div>';if(window.lucide)lucide.createIcons()}
+ function home(){const d=data(), yes=allowed(), enrolled=formal();let out=heading('MY CAMPUS / 115-1',''+(state.currentUser?'你好，'+esc(state.currentUser.name)+'。':'歡迎來到北護智慧校園'), '課程、學習資源與校園服務，一站整合。 '+today,act('查詢課程','nav','catalogue',true));if(yes){const stats=[['正式修習學分',enrolled.reduce((a,c)=>a+c.credits,0),'learning'],['待繳作業',d.assignments.filter(a=>!a.file).length,'learning'],['借閱書籍',d.loans.length,'library'],['未讀通知',notices().filter(n=>!d.read.includes(n.id)).length,'notifications']];out+=`<div class="cp-grid four">${stats.map(([t,v,p])=>`<button class="cp-card text-left" data-cp="nav" data-arg="${p}"><div class="cp-muted">${t}</div><div class="cp-stat">${v}</div><div class="cp-kicker">查看明細 ↗</div></button>`).join('')}</div><div class="cp-grid">${card('今日正式課程',enrolled.filter(c=>c.schedule.some(s=>s.day===new Date().getDay())).map(c=>row(c.title,formatScheduleText(c.schedule)+'｜'+c.location,act('課程明細','detail',c.id))).join('')||empty('今天沒有示範課程。'),'calendar-days')}${card('近期學習任務',d.assignments.filter(a=>!a.file).map(a=>row(a.title,ct(a.course)+'｜'+a.due,act('查看','assignment',a.id))).join('')||empty('目前沒有待繳作業。'),'clipboard-list')}</div>`}else out+=locked();out+='<div class="cp-grid three" style="margin-top:16px">'+[['learning','graduation-cap','學習中心','iClass 教材、作業與修業進度'],['library','library-big','圖書資源','課程書目、館藏及借閱'],['calendar','calendar-days','校園行事曆','正式課表、待辦與考試'],['services','landmark','校務服務','請假、微學分與教室借用'],['catalogue','search','課程查詢','保留原本課程檢索與評價'],['notifications','bell','通知中心','集中各校內平台消息']].map(([p,i,t,desc])=>`<button class="cp-card cp-quick" data-cp="nav" data-arg="${p}">${icon(i)}<div class="cp-grow"><div class="cp-label">${t}</div><div class="cp-muted">${desc}</div></div>↗</button>`).join('')+'</div>';return out}
+ function learning(){let out=heading('LEARNING CENTER','學習中心','整合 iClass 課程與 ePortfolio 學習歷程',link('iClass 官方','iclass')+link('ePortfolio 官方','portfolio'));if(!allowed())return out+locked();const d=data();out+='<div class="cp-pills">'+[['courses','我的課程'],['tasks','作業管理'],['credits','修業進度']].map(([v,t])=>`<button class="cp-btn ${sub===v?'active':''}" data-cp="sub" data-arg="${v}">${t}</button>`).join('')+'</div>';if(sub==='tasks')return out+card('作業清單',d.assignments.map(a=>row(a.title,ct(a.course)+'｜截止 '+a.due+(a.file?'｜已繳交：'+a.file:''),act(a.file?'更新繳交':'模擬繳交','assignment',a.id,!a.file),`<span class="cp-tag ${a.file?'cp-good':'cp-alert'}">${a.file?'已繳交':'待繳交'}</span>`)).join(''),'clipboard-list');if(sub==='credits'){const groups=[['專業必修',48,60],['專業選修',24,36],['通識',18,24],['其他',2,8]];return out+`<div class="cp-grid">${card('修業學分進度（示範規則）','<div class="cp-stat">92 / 128</div><p class="cp-muted">已取得 92 學分，尚缺 36 學分。正式修業規定須依入學年度及系所確認。</p>'+groups.map(([t,x,y])=>`<div class="cp-row"><div class="cp-grow"><div class="cp-label">${t} <span class="cp-muted">${x} / ${y}</span></div><div class="cp-progress"><span style="width:${x/y*100}%"></span></div></div></div>`).join(''),'chart-no-axes-column')}${card('修課建議',source().filter(c=>!formal().some(f=>f.id===c.id)&&!formal().some(f=>isScheduleOverlap(f.schedule,c.schedule))).map(c=>row(c.title,c.type+'｜'+c.credits+' 學分',act('查看','detail',c.id))).join('')||empty('現有示範課程中沒有與正式課表不衝堂的額外課程。可至課程查詢調整預選。'),'lightbulb')}</div>${card('歷年修課紀錄（示範）',row('基礎護理學','114-1｜專業必修｜3 學分｜85 分')+row('人體解剖學','114-1｜專業必修｜3 學分｜88 分')+row('醫療人文','114-2｜通識｜2 學分｜91 分'),'file-text')}`}
+ return out+`<div class="cp-grid three">${formal().map(c=>card(esc(c.title),`<div class="cp-kicker">${esc(c.code)} · ${c.credits} CREDITS</div><p class="cp-muted" style="margin:8px 0">${esc(c.instructor)}<br>${esc(formatScheduleText(c.schedule))}<br>${esc(c.location)}</p><div class="cp-actions">${act('教材與公告','materials',c.id,true)}${act('課程明細','detail',c.id)}${act('相關書籍','coursebooks',c.id)}</div>`,'book-open')).join('')}</div>`}
+ function bookRows(list){return list.map(b=>`<div class="cp-book">${icon('book-marked')}<div class="cp-grow"><div class="cp-label">${esc(b.title)}</div><div class="cp-muted">${esc(ct(b.course))}｜${esc(b.location)}</div><div class="cp-muted ${b.available?'cp-good':'cp-alert'}">${b.available?'可借 '+b.available+' / '+b.total+' 冊':'全數借出'} · 模擬狀態</div></div><div class="cp-actions">${act(data().reservations.includes(b.id)?'取消預約':'模擬預約','reserve',b.id)}${link('官方館藏','library')}</div></div>`).join('')||empty('沒有符合條件的書籍。')}
+ function library(){const d=data();let out=heading('LIBRARY / RESOURCES','圖書資源','以教學計畫中的參考書目連結課程與圖書館。',link('官方館藏查詢','library'));out+='<div class="cp-pills">'+[['all','館藏查詢'],['loans','個人借閱'],['reservations','預約紀錄']].map(([v,t])=>`<button class="cp-btn ${libMode===v?'active':''}" data-cp="libmode" data-arg="${v}">${t}</button>`).join('')+'</div>';if(libMode!=='all'){if(!allowed())return out+locked();return out+card(libMode==='loans'?'借閱紀錄':'預約紀錄',libMode==='loans'?d.loans.map(b=>row(book(b.id)?.title||'書籍',b.due+' 到期'+(b.renewed?'｜已續借一次':''),b.renewed?'<span class="cp-tag">已續借</span>':act('模擬續借 14 天','renew',b.id))).join('')||empty('沒有借閱紀錄。'):d.reservations.map(id=>row(book(id)?.title||'書籍','預約已登記（本機示範）',act('取消預約','reserve',id))).join('')||empty('尚未預約書籍。'),'library-big')}
+ return out+card('搜尋參考書籍',`<div class="cp-grid"><input id="cp-book-search" class="cp-input" placeholder="搜尋書名、作者、課程名稱" value="${esc(query)}"><select id="cp-book-course" class="cp-input"><option value="all">所有課程</option>${source().map(c=>`<option value="${esc(c.id)}" ${filterCourse===c.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></div><div id="cp-book-results">${bookRows(filteredBooks())}</div>`,'search')}
+ function filteredBooks(){return books().filter(b=>(filterCourse==='all'||b.course===filterCourse)&&`${b.title} ${ct(b.course)}`.toLowerCase().includes(query.toLowerCase()))}
+ function events(){let e=[{id:'e1',date:plus(7),title:'學期學習提醒（示範）',src:'教務處'},{id:'e2',date:plus(21),title:'期末考準備提醒（示範）',src:'教務處'}];if(allowed()){let d=data();e=e.concat(d.events,d.assignments.filter(a=>!a.file).map(a=>({id:a.id,date:a.due,title:a.title,src:'iClass'})),d.loans.map(a=>({id:'l'+a.id,date:a.due,title:'歸還 '+(book(a.id)?.title||'書籍'),src:'圖書館'})),d.leaves.map(a=>({id:a.id,date:a.date,title:'請假：'+ct(a.course),src:'學務系統'})),d.rooms.map(a=>({id:a.id,date:a.date,title:'教室 '+a.room+' '+a.time,src:'教室借用'})))}return e.sort((a,b)=>a.date.localeCompare(b.date))}
+ function calendar(){let out=heading('CAMPUS CALENDAR','校園行事曆','整合正式課表、作業截止、借閱期限與個人待辦。',link('官方行事曆','calendar')+act('預選課表','planner'));out+='<div class="cp-pills">'+[['month','月行事曆'],['week','正式週課表']].map(([v,t])=>`<button class="cp-btn ${calMode===v?'active':''}" data-cp="calmode" data-arg="${v}">${t}</button>`).join('')+'</div>';if(calMode==='week'){if(!allowed())return out+locked();return out+card('正式週課表（模擬選課結果）',`<div class="cp-tablewrap"><table class="cp-table"><thead><tr><th>節次</th>${[1,2,3,4,5,6].map(i=>'<th>'+DAY_LABELS[i]+'</th>').join('')}</tr></thead><tbody>${PERIOD_TIMES.map(p=>`<tr><th>${p.period}<br>${p.time}</th>${[1,2,3,4,5,6].map(day=>{let c=formal().find(c=>c.schedule.some(s=>s.day===day&&s.periods.includes(p.period)));return '<td>'+(c?act(esc(c.title),'materials',c.id):'')+'</td>'}).join('')}</tr>`).join('')}</tbody></table></div>`,'calendar-days')}
+ let y=calMonth.getFullYear(),m=calMonth.getMonth(),start=new Date(y,m,1).getDay(),count=new Date(y,m+1,0).getDate(),all=events();let cells=Array(start).fill('<div></div>');for(let i=1;i<=count;i++){let dt=date(new Date(y,m,i)),ev=all.filter(a=>a.date===dt);cells.push(`<button class="cp-cal-day ${dt===today?'today':''} ${dt===calDay?'selected':''}" data-cp="calday" data-arg="${dt}">${i}${ev.slice(0,2).map(a=>`<span class="cp-cal-event">• ${esc(a.title)}</span>`).join('')}${ev.length>2?'<span class="cp-cal-event">+'+(ev.length-2)+'</span>':''}</button>`)}return out+`<div class="cp-grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)"><section class="cp-card"><div class="cp-row" style="padding-top:0"><div class="cp-grow cp-label">${y} 年 ${m+1} 月</div>${act('‹','month','-1')}${act('今天','month','0')}${act('›','month','1')}</div><div class="cp-cal" style="margin-top:12px">${['日','一','二','三','四','五','六'].map(s=>'<div class="cp-muted">'+s+'</div>').join('')}${cells.join('')}</div></section>${card(calDay,all.filter(a=>a.date===calDay).map(a=>row(a.title,a.src,a.src==='個人待辦'?act('刪除','deleteevent',a.id):'')).join('')+ (allowed()?`<div style="margin-top:14px">${act('新增個人待辦','addevent',calDay,true)}</div>`:act('登入查看個人行程','login')),'calendar-clock')}</div>`}
+ function services(){let out=heading('CAMPUS SERVICES','校務服務','集中常用校務入口與示範申請流程。',link('校方服務總覽','student'));const d=data();return out+`<div class="cp-grid three">${card('學生請假',`<p class="cp-muted">依正式課程提出請假申請、追蹤模擬審核狀態。</p><div class="cp-actions" style="margin:12px 0">${act('新增請假','leave','',true)}${link('官方請假','leave')}</div>${allowed()?d.leaves.map(a=>row(ct(a.course),a.date+'｜'+a.type+'｜待審核（模擬）',act('撤回','cancelLeave',a.id))).join(''):''}`,'file-check')}${card('微學分平台',`<p class="cp-muted">體驗活動報名、取消報名及紀錄。</p>${[['m1','健康照護 AI 應用工作坊'],['m2','學術簡報與表達技巧']].map(([id,t])=>row(t,'0.5 學分｜示範活動',act(d.micro.includes(id)&&allowed()?'取消報名':'模擬報名','micro',id))).join('')}${link('官方微學分','micro')}`,'graduation-cap')}${card('教室借用',`<p class="cp-muted">選擇示範場地、日期、時段並檢查重複預約。</p><div class="cp-actions" style="margin:12px 0">${act('查詢／預約','room','',true)}${link('官方教室借用','rooms')}</div>${allowed()?d.rooms.map(a=>row(a.room,a.date+'｜'+a.time,act('取消','cancelRoom',a.id))).join(''):''}`,'door-open')}${card('iMedia 媒體庫','<p class="cp-muted">教學影音、課程錄影與數位資源。</p><div style="margin-top:12px">'+link('前往官方媒體庫','imedia')+'</div>','video')}${card('WebMail 電子信箱','<p class="cp-muted">前往校方信箱查看正式信件；原型不讀取個人郵件。</p><div style="margin-top:12px">'+link('前往官方信箱','mail')+'</div>','mail')}${card('ePortfolio 數位學習歷程','<p class="cp-muted">正式成績、修課明細、個人資料。</p><div style="margin-top:12px">'+link('前往官方 ePortfolio','portfolio')+'</div>','user-round')}</div>`}
+ function notifications(){let out=heading('NOTIFICATION CENTER','通知中心','集中各平台示範通知與閱讀狀態。',allowed()?act('全部標為已讀','readall','',true):'');if(!allowed())return out+locked();const d=data();let list=notices().filter(n=>noticesFilter==='all'||!d.read.includes(n.id));return out+`<div class="cp-pills">${[['all','全部'],['unread','未讀']].map(([k,t])=>`<button class="cp-btn ${noticesFilter===k?'active':''}" data-cp="noticefilter" data-arg="${k}">${t}</button>`).join('')}</div>`+card('跨平台訊息',list.map(n=>row(n.title,n.src+'｜'+n.desc,act(d.read.includes(n.id)?'標為未讀':'標為已讀','read',n.id),d.read.includes(n.id)?'<span class="cp-tag">已讀</span>':'<span class="cp-tag">未讀</span>')).join('')||empty('目前沒有未讀通知。'),'bell')}
+ function modal(title,content){$('cp-dialog').innerHTML=`<div class="cp-shell"><section class="cp-card" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="cp-row" style="padding-top:0;margin-bottom:12px"><div class="cp-grow"><div class="cp-kicker">CAMPUS / DEMO</div><h3 style="margin:5px 0 0">${esc(title)}</h3></div>${act('關閉','close')}</div>${content}</section></div>`;$('cp-dialog').classList.remove('cp-hidden');if(window.lucide)lucide.createIcons()}
+ const close=()=>$('cp-dialog').classList.add('cp-hidden');
+ function form(title,kind,fields,arg=''){modal(title,`<form class="cp-form" data-cp-form="${kind}" data-arg="${esc(arg)}">${fields}<p class="cp-muted">僅儲存在本機示範資料，不會送交校方。</p><button type="submit" class="cp-btn primary">確認模擬操作</button></form>`)}
+ function materials(id){if(!requireStudent())return;const c=course(id);if(!c||!formal().some(x=>x.id===id))return showToast('此課程不在模擬正式課表中','info');modal(c.title,`<div class="cp-note">iClass 教材及公告示範，不含真實教師教材。</div>${card('課程公告',row('本週學習提醒','請參考本週教學計畫與作業截止日期。'))}${card('教材與作業',(c.weeklyPlan||[]).map((w,i)=>row(w.week+' '+w.topic,w.method,act('下載示範摘要','download',c.id+':'+i))).join('')+data().assignments.filter(a=>a.course===id).map(a=>row(a.title,a.due,act('作業','assignment',a.id))).join(''))}<div class="cp-actions" style="margin-top:12px">${link('iClass 官方','iclass')}</div>`)}
+ function handle(action,arg){const d=data();switch(action){case'nav':setView(arg);return;case'login':handleAuthClick();return;case'planner':openTimetableDrawer();return;case'detail':close();openCourseDetail(arg);return;case'sub':sub=arg;break;case'libmode':libMode=arg;break;case'coursebooks':closeCourseDetail();filterCourse=arg;query='';libMode='all';setView('library');return;case'calmode':calMode=arg;break;case'calday':calDay=arg;break;case'month':if(arg==='0'){calMonth=new Date();calDay=today}else{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+Number(arg),1);calDay=date(calMonth)}break;case'noticefilter':noticesFilter=arg;break;case'close':close();return;case'materials':materials(arg);return;case'download':{const [id,i]=arg.split(':');const c=course(id),w=c?.weeklyPlan?.[i];if(!w)return;const a=document.createElement('a');const url=URL.createObjectURL(new Blob(['示範教材摘要（非教師正式教材）\n'+c.title+'\n'+w.week+' '+w.topic+'\n'+w.method],{type:'text/plain;charset=utf-8'}));a.href=url;a.download=c.code+'-demo-'+(Number(i)+1)+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return}case'assignment':{if(!requireStudent())return;let a=d.assignments.find(x=>x.id===arg);if(!a)return;form(a.title,'assignment',`<label>截止日期<input class="cp-input" value="${a.due}" disabled></label><label>選擇示範作業檔案<input required class="cp-input" name="file" type="file"></label><p class="cp-muted">只記錄檔名，不會上傳或儲存檔案內容。</p>`,arg);return}case'reserve':if(!requireStudent())return;if(d.reservations.includes(arg)){d.reservations=d.reservations.filter(x=>x!==arg);notify('已取消預約',book(arg)?.title||'書籍','圖書館')}else{d.reservations.push(arg);notify('預約已登記（模擬）',book(arg)?.title||'書籍','圖書館')}break;case'renew':if(!requireStudent())return;{let b=d.loans.find(x=>x.id===arg);if(b&&!b.renewed){b.due=plus(14,new Date(b.due+'T12:00:00'));b.renewed=true;d.read=d.read.filter(id=>id!=='loan'+arg);notify('續借成功（模擬）','新到期日 '+b.due,'圖書館')}}break;case'read':if(!requireStudent())return;d.read=d.read.includes(arg)?d.read.filter(x=>x!==arg):[...d.read,arg];break;case'readall':if(!requireStudent())return;d.read=notices().map(x=>x.id);break;case'addevent':if(!requireStudent())return;form('新增個人待辦','event',`<label>日期<input type="date" class="cp-input" required name="date" value="${esc(arg)}"></label><label>事項<input class="cp-input" name="title" maxlength="80" required placeholder="例如：完成期末簡報"></label>`);return;case'deleteevent':if(!requireStudent())return;d.events=d.events.filter(x=>x.id!==arg);break;case'leave':if(!requireStudent())return;form('課程請假（示範）','leave',`<label>課程<select class="cp-input" name="course">${formal().map(c=>`<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('')}</select></label><label>日期<input class="cp-input" type="date" required name="date" min="${today}" value="${today}"></label><label>假別<select class="cp-input" name="type"><option>事假</option><option>病假</option><option>公假</option></select></label><label>原因（請填示範文字）<textarea class="cp-input" name="reason" required maxlength="100"></textarea></label>`);return;case'cancelLeave':if(!requireStudent())return;d.leaves=d.leaves.filter(a=>a.id!==arg);notify('請假已撤回（模擬）','申請紀錄已更新','學務系統');break;case'micro':if(!requireStudent())return;{let enrolled=d.micro.includes(arg);d.micro=enrolled?d.micro.filter(x=>x!==arg):[...d.micro,arg];notify(enrolled?'取消活動報名（模擬）':'活動報名成功（模擬）',arg==='m1'?'健康照護 AI 應用工作坊':'學術簡報與表達技巧','微學分')}break;case'room':if(!requireStudent())return;form('教室查詢及借用（示範）','room',`<label>教室<select class="cp-input" name="room"><option>示範教室 A101</option><option>示範教室 B202</option><option>示範討論室 C303</option></select></label><label>日期<input class="cp-input" type="date" min="${today}" value="${today}" required name="date"></label><label>時段<select class="cp-input" name="time"><option>09:00–11:00</option><option>13:00–15:00</option><option>15:00–17:00</option></select></label>`);return;case'cancelRoom':if(!requireStudent())return;d.rooms=d.rooms.filter(a=>a.id!==arg);notify('教室借用已取消（模擬）','借用紀錄已更新','教室借用');break;default:return}save();render();if(state.activeDetailCourseId&&state.activeDrawerTab==='resources'){let c=course(state.activeDetailCourseId);if(c)renderDrawerTabContent(c)} }
+ document.addEventListener('click',e=>{let tab=e.target.closest('[data-cp-tab]');if(tab){setView(tab.dataset.cpTab);return}let b=e.target.closest('[data-cp]');if(b)handle(b.dataset.cp,b.dataset.arg||'');if(e.target===$('cp-dialog'))close()});
+ document.addEventListener('input',e=>{if(e.target.id==='cp-book-search'){query=e.target.value;$('cp-book-results').innerHTML=bookRows(filteredBooks());if(window.lucide)lucide.createIcons()}});document.addEventListener('change',e=>{if(e.target.id==='cp-book-course'){filterCourse=e.target.value;$('cp-book-results').innerHTML=bookRows(filteredBooks());if(window.lucide)lucide.createIcons()}});
+ document.addEventListener('submit',e=>{let f=e.target;if(!f.dataset.cpForm)return;e.preventDefault();if(!requireStudent())return;let d=data(),fd=new FormData(f),v=k=>String(fd.get(k)||'').trim(),id='x'+Date.now();switch(f.dataset.cpForm){case'assignment':{let a=d.assignments.find(x=>x.id===f.dataset.arg),file=fd.get('file');if(!a||!file?.name)return;a.file=file.name;notify('作業已繳交（模擬）',a.title,'iClass');break}case'event':if(!v('title'))return;d.events.push({id,title:v('title'),date:v('date'),src:'個人待辦'});break;case'leave':{let c=course(v('course')),day=new Date(v('date')+'T12:00:00').getDay();if(!c||!c.schedule.some(s=>s.day===day)){showToast('該日期並非所選課程的上課日','error');return}if(d.leaves.some(x=>x.date===v('date')&&x.course===v('course'))){showToast('已存在相同課程請假申請','error');return}d.leaves.push({id,course:v('course'),date:v('date'),type:v('type')});notify('請假申請已建立（模擬）',ct(v('course'))+'｜待審核','學務系統');break}case'room':if(d.rooms.some(a=>a.date===v('date')&&a.time===v('time')&&a.room===v('room'))){showToast('該時段已有本機預約','error');return}d.rooms.push({id,room:v('room'),date:v('date'),time:v('time')});notify('教室預約成功（模擬）',v('room')+' '+v('date'),'教室借用');break;default:return}save();close();render();showToast('示範操作完成，已更新本機紀錄','success')});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('cp-dialog').classList.contains('cp-hidden'))close()});
+ // Reuse the original drawer lifecycle. The additional tab is injected after original content is created.
+ const origOpen=openCourseDetail,origRender=renderDrawerTabContent,origUpdate=updateAllUI;
+ openCourseDetail=function(id,event,options={}){origOpen(id,event,options);const panel=$('drawerTabPanelContainer');if(!panel)return;const nav=$('drawerTab-reviews')?.parentElement;if(nav&&!$('drawerTab-resources')){const b=document.createElement('button');b.id='drawerTab-resources';b.className='drawer-tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap';b.textContent='參考書籍';b.onclick=()=>selectDrawerTab('resources');nav.append(b);renderDrawerTabContent(course(id),options)}};
+ renderDrawerTabContent=function(c,options={}){if(!c)return;if(state.activeDrawerTab!=='resources'){origRender(c,options);const b=$('drawerTab-resources');if(b)b.className='drawer-tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap border-transparent text-taupeMuted';return}if(trendChart){trendChart.destroy();trendChart=null}if(radarChart){radarChart.destroy();radarChart=null}if(gradingDoughnutChart){gradingDoughnutChart.destroy();gradingDoughnutChart=null}document.querySelectorAll('.drawer-tab-btn').forEach(b=>{b.classList.toggle('border-antiqueGold',b.id==='drawerTab-resources');b.classList.toggle('text-antiqueGold',b.id==='drawerTab-resources');b.classList.toggle('border-transparent',b.id!=='drawerTab-resources');b.classList.toggle('text-taupeMuted',b.id!=='drawerTab-resources')});$('drawerTabPanelContainer').innerHTML=`<div class="cp-inline"><div class="cp-note">依教學計畫書目比對示範館藏。實際館藏以校方為準。</div>${bookRows(books().filter(b=>b.course===c.id))}<div style="margin-top:14px">${act('進入圖書資源','coursebooks',c.id,true)}</div></div>`;if(window.lucide)lucide.createIcons()};
+  let lastAdminState = false;
+ updateAllUI = function() {
+   origUpdate();
+   const isAdmin = state.currentUser?.role === 'admin';
+   const cpNav = document.querySelector('.cp-nav');
+
+   // 1. 管理者登入時，隱藏所有學生專屬分頁（個人首頁、學習中心、請假等），落實權限隔離
+   if (cpNav) {
+     cpNav.classList.toggle('cp-hidden', isAdmin);
+   }
+
+   // 2. 剛切換成管理者身分時，自動導向課程總覽並開啟「教務處課務管理後台」
+   if (isAdmin && !lastAdminState) {
+     setView('catalogue');
+     if (typeof openAdminModal === 'function') {
+       openAdminModal();
+     } else {
+       openModal('adminModal');
+     }
+     showToast('已進入【教務處課務管理後台】專屬工作區', 'success');
+   } else if (!isAdmin && lastAdminState) {
+     // 登出或切換回學生時，自動恢復學生個人首頁
+     setView('home');
+   }
+   lastAdminState = isAdmin;
+   render();
+ };
+ document.addEventListener('DOMContentLoaded', () => { setView('home'); });
+})();
+</script>
+
+
+</body>
+</html>

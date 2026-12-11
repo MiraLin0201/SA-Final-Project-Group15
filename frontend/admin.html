@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>教務處課務管理後台 | NTUNHS Smart Campus Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            estateIvory: '#FBF9F5',
+            champagneCream: '#F4EFE6',
+            espresso: '#231F20',
+            taupeMuted: '#686058',
+            antiqueGold: '#A68A5B',
+            antiqueGoldDark: '#8B7145',
+            botanicalSage: '#4E6354',
+            burgundyAlert: '#8C3B3B',
+            hairline: '#E4DDD1'
+          },
+          fontFamily: {
+            serif: ['"Noto Serif TC"', 'serif'],
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-estateIvory text-espresso font-sans min-h-screen flex flex-col">
+
+  <!-- 後台專屬頂部導覽列 -->
+  <header class="bg-espresso text-white border-b border-white/10 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="px-2.5 py-1 rounded bg-antiqueGold text-white font-mono text-xs tracking-wider font-semibold">ADMIN CONSOLE</span>
+        <h1 class="font-serif text-lg sm:text-xl font-bold tracking-wide">教務處課務管理後台</h1>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="/" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 transition">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> 預覽學生前台
+        </a>
+        <button id="logoutBtn" onclick="logoutAdmin()" class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-burgundyAlert hover:opacity-90 transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i> 登出後台
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 管理者權限驗證鎖定畫面 -->
+  <main id="loginGate" class="flex-1 flex items-center justify-center p-6">
+    <div class="w-full max-w-md bg-white border border-hairline rounded-2xl p-8 shadow-sm">
+      <div class="font-mono text-xs tracking-widest text-antiqueGoldDark uppercase mb-2">NTUNHS ACADEMIC AFFAIRS</div>
+      <h2 class="font-serif text-2xl font-bold mb-2">課務管理者身分驗證</h2>
+      <p class="text-xs text-taupeMuted mb-6 leading-relaxed">此工作台僅限教務處課務管理人員進入，用以匯入全校開課資料與維護課程資料庫。</p>
+      <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-taupeMuted mb-1.5">管理者帳號</label>
+          <input id="adminAccount" type="text" value="admin@ntunhs.edu.tw" required class="w-full px-3.5 py-2.5 rounded-lg border border-hairline text-sm focus:outline-none focus:border-antiqueGold" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-taupeMuted mb-1.5">系統通行碼（原型展示任意輸入即可）</label>
+          <input id="adminPass" type="password" value="••••••••" required class="w-full px-3.5 py-2.5 rounded-lg border border-hairline text-sm focus:outline-none focus:border-antiqueGold" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-espresso text-white text-sm font-semibold hover:bg-antiqueGoldDark transition">
+          登入課務管理中心
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <!-- 管理者主工作台 -->
+  <main id="adminWorkspace" class="hidden max-w-7xl w-full mx-auto px-6 py-8 space-y-6">
+    <!-- 數據統計卡片 -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white border border-hairline rounded-xl p-5">
+        <div class="text-xs text-taupeMuted">資料庫總課程數</div>
+        <div id="statTotalCourses" class="font-serif text-3xl font-bold mt-1">0</div>
+      </div>
+      <div class="bg-white border border-hairline rounded-xl p-5">
+        <div class="text-xs text-taupeMuted">涵蓋系所與學制數</div>
+        <div id="statTotalDepts" class="font-serif text-3xl font-bold mt-1">0</div>
+      </div>
+      <div class="bg-white border border-hairline rounded-xl p-5">
+        <div class="text-xs text-taupeMuted">已匯入學期數</div>
+        <div id="statTotalSems" class="font-serif text-3xl font-bold mt-1">0</div>
+      </div>
+    </section>
+
+    <!-- 北護 Excel 課表批次匯入區 -->
+    <section class="bg-white border border-hairline rounded-2xl p-6">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+        <div>
+          <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">BATCH EXCEL IMPORT</span>
+          <h2 class="font-serif text-xl font-bold mt-0.5">北護官方開課 Excel 批次匯入（支援多檔同時上傳）</h2>
+        </div>
+      </div>
+      <div class="bg-champagneCream/60 border border-dashed border-antiqueGold/60 rounded-xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="text-xs text-taupeMuted space-y-1">
+          <p class="font-semibold text-espresso text-sm">請選擇教務系統匯出的 .xls 或 .xlsx 課表檔案</p>
+          <p>系統將自動解析「學期、科目代碼、系所代碼與第 4 碼學制（四技／二技／碩士班）」並寫入 SQLite 資料庫。</p>
+        </div>
+        <div class="flex items-center gap-3 shrink-0">
+          <input id="excelFileInput" type="file" accept=".xls,.xlsx" multiple class="text-xs file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-espresso file:text-white hover:file:bg-antiqueGoldDark cursor-pointer" />
+          <button onclick="uploadBatchExcel()" class="px-4 py-2 rounded-lg bg-botanicalSage text-white text-xs font-semibold hover:opacity-90 transition shrink-0">
+            開始匯入資料庫
+          </button>
+        </div>
+      </div>
+      <div id="importLogBox" class="hidden mt-4 p-4 rounded-xl bg-estateIvory border border-hairline text-xs font-mono space-y-1"></div>
+    </section>
+
+    <!-- 全校課程資料庫維護總表 -->
+    <section class="bg-white border border-hairline rounded-2xl p-6">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+        <div>
+          <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">COURSE REPOSITORY</span>
+          <h2 class="font-serif text-xl font-bold mt-0.5">全校課程資料庫總表</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="adminDeptFilter" onchange="renderAdminTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white">
+            <option value="ALL">全部系所與學制</option>
+          </select>
+          <input id="adminSearchInput" oninput="renderAdminTable()" type="text" placeholder="搜尋課名、代碼或教師..." class="px-3 py-2 rounded-lg border border-hairline text-xs w-56" />
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-champagneCream text-taupeMuted border-b border-hairline">
+              <th class="p-3">學期</th>
+              <th class="p-3">科目代碼</th>
+              <th class="p-3">課程名稱</th>
+              <th class="p-3">開課系所與學制</th>
+              <th class="p-3">授課教師</th>
+              <th class="p-3">學分</th>
+              <th class="p-3 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="adminCourseTbody" class="divide-y divide-hairline"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let allCourses = [];
+
+    function checkAuth() {
+      const isAuthed = sessionStorage.getItem('ntunhs_admin_authed') === '1';
+      document.getElementById('loginGate').classList.toggle('hidden', isAuthed);
+      document.getElementById('adminWorkspace').classList.toggle('hidden', !isAuthed);
+      document.getElementById('logoutBtn').classList.toggle('hidden', !isAuthed);
+      if (isAuthed) loadCourses();
+      lucide.createIcons();
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      sessionStorage.setItem('ntunhs_admin_authed', '1');
+      checkAuth();
+    }
+
+    function logoutAdmin() {
+      sessionStorage.removeItem('ntunhs_admin_authed');
+      checkAuth();
+    }
+
+    async function loadCourses() {
+      const res = await fetch('/api/courses?semester=ALL');
+      allCourses = await res.json();
+
+      const depts = [...new Set(allCourses.map(c => c.department))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+      const sems = [...new Set(allCourses.map(c => c.semester))];
+
+      document.getElementById('statTotalCourses').textContent = allCourses.length;
+      document.getElementById('statTotalDepts').textContent = depts.length;
+      document.getElementById('statTotalSems').textContent = sems.length;
+
+      const deptSelect = document.getElementById('adminDeptFilter');
+      const currentVal = deptSelect.value;
+      deptSelect.innerHTML = `<option value="ALL">全部系所與學制 (${depts.length})</option>` +
+        depts.map(d => `<option value="${d}">${d}</option>`).join('');
+      if (depts.includes(currentVal)) deptSelect.value = currentVal;
+
+      renderAdminTable();
+    }
+
+    function renderAdminTable() {
+      const dept = document.getElementById('adminDeptFilter').value;
+      const kw = document.getElementById('adminSearchInput').value.trim().toLowerCase();
+      const filtered = allCourses.filter(c => {
+        const matchDept = dept === 'ALL' || c.department === dept;
+        const matchKw = !kw || `${c.title} ${c.code} ${c.instructor}`.toLowerCase().includes(kw);
+        return matchDept && matchKw;
+      });
+
+      const tbody = document.getElementById('adminCourseTbody');
+      tbody.innerHTML = filtered.slice(0, 150).map(c => `
+        <tr class="hover:bg-estateIvory/80">
+          <td class="p-3 font-mono">${c.semester}</td>
+          <td class="p-3 font-mono text-taupeMuted">${c.code}</td>
+          <td class="p-3 font-semibold">${c.title}</td>
+          <td class="p-3">${c.department}</td>
+          <td class="p-3">${c.instructor}</td>
+          <td class="p-3 font-mono">${c.credits}</td>
+          <td class="p-3 text-right">
+            <button onclick="deleteCourse('${c.id}', '${c.title.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded border border-burgundyAlert/40 text-burgundyAlert hover:bg-burgundyAlert hover:text-white transition">
+              刪除
+            </button>
+          </td>
+        </tr>
+      `).join('') || `<tr><td colspan="7" class="p-8 text-center text-taupeMuted">目前沒有符合條件的課程資料</td></tr>`;
+    }
+
+    async function uploadBatchExcel() {
+      const input = document.getElementById('excelFileInput');
+      if (!input.files.length) return alert('請先選擇至少一個 .xls 或 .xlsx 檔案！');
+
+      const logBox = document.getElementById('importLogBox');
+      logBox.classList.remove('hidden');
+      logBox.innerHTML = `<div class="text-antiqueGoldDark">正在批次匯入 ${input.files.length} 份課表檔案，請稍候...</div>`;
+
+      for (const file of input.files) {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/courses/import', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (res.ok) {
+          logBox.innerHTML += `<div class="text-botanicalSage">✔ [${file.name}] 匯入完成：新增 ${data.inserted} 筆、更新 ${data.updated} 筆、略過/失敗 ${data.failed} 筆</div>`;
+        } else {
+          logBox.innerHTML += `<div class="text-burgundyAlert">✘ [${file.name}] 匯入失敗：${data.detail}</div>`;
+        }
+      }
+      input.value = '';
+      await loadCourses();
+    }
+
+    async function deleteCourse(id, title) {
+      if (!confirm(`確定要從資料庫永久刪除「${title}」嗎？`)) return;
+      const res = await fetch(`/api/courses/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (res.ok) await loadCourses();
+    }
+
+    checkAuth();
+  </script>
+</body>
+</html>
