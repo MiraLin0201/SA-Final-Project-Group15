@@ -1,6 +1,7 @@
 import io
 import json
 import sqlite3
+import time
 from datetime import datetime
 import xlrd
 import openpyxl
@@ -8,6 +9,23 @@ from flask import Flask, request, jsonify, send_from_directory
 
 app = Flask(__name__, static_folder="../frontend", static_url_path="/static")
 DB_PATH = "ntunhs_courses.db"
+
+# 3 小時修改／刪除時效限制（秒）
+EDIT_WINDOW_SECONDS = 3 * 60 * 60
+
+# 不良／不雅字眼過濾詞庫（可依需求隨時擴充）
+BANNED_WORDS = [
+    "幹你", "幹您", "操你", "靠北", "靠杯", "媽的", "他媽", "智障", "白痴", "白癡",
+    "腦殘", "低能", "去死", "垃圾老師", "廢物", "神經病", "混蛋", "王八蛋", "畜生",
+    "妓女", "破麻", "婊子", "賤人", "fuck", "shit", "bitch", "asshole", "idiot"
+]
+
+
+def contains_profanity(text: str) -> bool:
+    if not text:
+        return False
+    normalized = text.lower().replace(" ", "")
+    return any(bad in normalized for bad in BANNED_WORDS)
 
 
 def init_db():
@@ -30,7 +48,9 @@ def init_db():
             capacity INTEGER,
             enrolled INTEGER,
             status TEXT,
-            summary TEXT
+            summary TEXT,
+            syllabus_json TEXT,
+            grading_json TEXT
         )
     ''')
     c.execute('''
@@ -40,15 +60,31 @@ def init_db():
             dept TEXT,
             semester TEXT,
             author TEXT,
+            author_token TEXT,
             rating REAL,
             workload INTEGER,
             sweetness INTEGER,
             clarity INTEGER,
             comment TEXT,
             tags_json TEXT,
-            created_at TEXT
+            created_at TEXT,
+            created_ts REAL
         )
     ''')
+
+    # 舊資料庫無痛自動補齊新欄位（若已存在則略過）
+    existing_course_cols = [row[1] for row in c.execute("PRAGMA table_info(courses)").fetchall()]
+    if "syllabus_json" not in existing_course_cols:
+        c.execute("ALTER TABLE courses ADD COLUMN syllabus_json TEXT")
+    if "grading_json" not in existing_course_cols:
+        c.execute("ALTER TABLE courses ADD COLUMN grading_json TEXT")
+
+    existing_review_cols = [row[1] for row in c.execute("PRAGMA table_info(reviews)").fetchall()]
+    if "author_token" not in existing_review_cols:
+        c.execute("ALTER TABLE reviews ADD COLUMN author_token TEXT")
+    if "created_ts" not in existing_review_cols:
+        c.execute("ALTER TABLE reviews ADD COLUMN created_ts REAL")
+
     conn.commit()
     conn.close()
 
@@ -100,8 +136,8 @@ def map_department(dept_code: str, course_type: str) -> str:
         dept_name = PREFIX_DEPT_MAP.get(prefix, f"其他單位({prefix})")
 
         if len(code_str) >= 4:
-            div_code = code_str[2]   # 第 3 碼：部別 (1日間部, 3進修部, 4碩專班, 8國際生)
-            prog_code = code_str[3]  # 第 4 碼：學制 (2二技, 4四技, 6碩士班, 7博士班)
+            div_code = code_str[2]
+            prog_code = code_str[3]
 
             if div_code == "4" and prog_code == "6":
                 prog = "碩士在職專班"
@@ -142,6 +178,24 @@ def read_excel_rows(filename: str, content: bytes):
     return rows
 
 
+def serialize_review(rev) -> dict:
+    return {
+        "id": rev["id"],
+        "dept": rev["dept"] or "全校學生",
+        "semester": rev["semester"] or "115-2",
+        "author": rev["author"] or "匿名同學",
+        "authorToken": rev["author_token"] or "",
+        "rating": rev["rating"],
+        "workload": rev["workload"],
+        "sweetness": rev["sweetness"],  # 評分友善度
+        "clarity": rev["clarity"] or 5,
+        "comment": rev["comment"],
+        "tags": json.loads(rev["tags_json"] or "[]"),
+        "date": rev["created_at"],
+        "createdTs": rev["created_ts"] or 0
+    }
+
+
 @app.route("/api/courses", methods=["GET"])
 def get_courses():
     semester = request.args.get("semester")
@@ -154,39 +208,140 @@ def get_courses():
         c.execute("SELECT * FROM courses")
     rows = c.fetchall()
 
-    rev_rows = c.execute("SELECT * FROM reviews ORDER BY created_at DESC").fetchall()
+    rev_rows = c.execute("SELECT * FROM reviews ORDER BY created_ts DESC, created_at DESC").fetchall()
     conn.close()
 
     reviews_by_course = {}
     for rev in rev_rows:
         cid = rev["course_id"]
-        reviews_by_course.setdefault(cid, []).append({
-            "id": rev["id"],
-            "dept": rev["dept"] or "全校學生",
-            "semester": rev["semester"] or "115-1",
-            "author": rev["author"],
-            "rating": rev["rating"],
-            "workload": rev["workload"],
-            "sweetness": rev["sweetness"],
-            "clarity": rev["clarity"] or 5,
-            "comment": rev["comment"],
-            "tags": json.loads(rev["tags_json"] or "[]"),
-            "date": rev["created_at"]
-        })
+        reviews_by_course.setdefault(cid, []).append(serialize_review(rev))
 
     result = []
     for r in rows:
         item = dict(r)
-        item["schedule"] = json.loads(item.pop("schedule_json"))
+        item["schedule"] = json.loads(item.pop("schedule_json") or "[]")
+        syllabus_data = json.loads(item.pop("syllabus_json") or "{}")
+        grading_data = json.loads(item.pop("grading_json") or "[]")
+
         item["image"] = "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=900&q=80"
         item["isDemoSyllabus"] = False
-        item["objectives"] = []
-        item["textbooks"] = []
-        item["weeklyPlan"] = []
-        item["grading"] = []
+        item["objectives"] = syllabus_data.get("objectives", [])
+        item["textbooks"] = syllabus_data.get("textbooks", [])
+        item["weeklyPlan"] = syllabus_data.get("weeklyPlan", [])
+        item["grading"] = grading_data
         item["reviews"] = reviews_by_course.get(item["id"], [])
         result.append(item)
     return jsonify(result)
+
+
+@app.route("/api/courses", methods=["POST"])
+def create_course():
+    data = request.get_json(silent=True) or {}
+    semester = str(data.get("semester", "115-2")).strip()
+    code = str(data.get("code", "")).strip()
+    title = str(data.get("title", "")).strip()
+    if not code or not title:
+        return jsonify({"detail": "請填寫科目代碼與課程名稱"}), 400
+
+    course_id = f"{semester.replace('-', '')}_{code}"
+    syllabus_json = json.dumps({
+        "objectives": data.get("objectives", []),
+        "textbooks": data.get("textbooks", []),
+        "weeklyPlan": data.get("weeklyPlan", [])
+    }, ensure_ascii=False)
+    grading_json = json.dumps(data.get("grading", []), ensure_ascii=False)
+    schedule_json = json.dumps(data.get("schedule", []), ensure_ascii=False)
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute('''
+        INSERT OR REPLACE INTO courses
+        (id, semester, code, title, subtitle, department, instructor, credits, type, language, schedule_json, location, capacity, enrolled, status, summary, syllabus_json, grading_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ''', (
+        course_id,
+        semester,
+        code,
+        title,
+        str(data.get("subtitle", "")).strip(),
+        str(data.get("department", "全校性課程")).strip(),
+        str(data.get("instructor", "教師未定")).strip(),
+        float(data.get("credits", 2)),
+        str(data.get("type", "專業選修")).strip(),
+        str(data.get("language", "中文授課")).strip(),
+        schedule_json,
+        str(data.get("location", "教室未定")).strip(),
+        int(data.get("capacity", 60)),
+        int(data.get("enrolled", 0)),
+        str(data.get("status", "active")).strip(),
+        str(data.get("summary", "尚無課程中文摘要。")).strip(),
+        syllabus_json,
+        grading_json
+    ))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "created", "id": course_id}), 201
+
+
+@app.route("/api/courses/<course_id>", methods=["PUT"])
+def update_course(course_id):
+    data = request.get_json(silent=True) or {}
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    row = c.execute("SELECT * FROM courses WHERE id = ?", (course_id,)).fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"detail": "找不到該筆課程"}), 404
+
+    existing_syllabus = json.loads(row["syllabus_json"] or "{}")
+    new_syllabus = {
+        "objectives": data.get("objectives", existing_syllabus.get("objectives", [])),
+        "textbooks": data.get("textbooks", existing_syllabus.get("textbooks", [])),
+        "weeklyPlan": data.get("weeklyPlan", existing_syllabus.get("weeklyPlan", []))
+    }
+    new_grading = data.get("grading", json.loads(row["grading_json"] or "[]"))
+    new_schedule = data.get("schedule", json.loads(row["schedule_json"] or "[]"))
+
+    c.execute('''
+        UPDATE courses SET
+            title = ?,
+            subtitle = ?,
+            department = ?,
+            instructor = ?,
+            credits = ?,
+            type = ?,
+            language = ?,
+            schedule_json = ?,
+            location = ?,
+            capacity = ?,
+            enrolled = ?,
+            status = ?,
+            summary = ?,
+            syllabus_json = ?,
+            grading_json = ?
+        WHERE id = ?
+    ''', (
+        data.get("title", row["title"]),
+        data.get("subtitle", row["subtitle"]),
+        data.get("department", row["department"]),
+        data.get("instructor", row["instructor"]),
+        float(data.get("credits", row["credits"])),
+        data.get("type", row["type"]),
+        data.get("language", row["language"]),
+        json.dumps(new_schedule, ensure_ascii=False),
+        data.get("location", row["location"]),
+        int(data.get("capacity", row["capacity"])),
+        int(data.get("enrolled", row["enrolled"])),
+        data.get("status", row["status"]),
+        data.get("summary", row["summary"]),
+        json.dumps(new_syllabus, ensure_ascii=False),
+        json.dumps(new_grading, ensure_ascii=False),
+        course_id
+    ))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "updated", "id": course_id})
 
 
 @app.route("/api/courses/import", methods=["POST"])
@@ -264,17 +419,19 @@ def import_ntunhs_excel():
             note_str = str(r.get("課表備註", "") or "")
             language = "全英語 EMI" if ("英語" in note_str or "EMI" in note_str) else "中文授課"
 
-            c.execute("SELECT id FROM courses WHERE id = ?", (course_id,))
+            c.execute("SELECT syllabus_json, grading_json FROM courses WHERE id = ?", (course_id,))
             exists = c.fetchone()
+            keep_syllabus = exists[0] if exists else None
+            keep_grading = exists[1] if exists else None
 
             c.execute('''
                 INSERT OR REPLACE INTO courses 
-                (id, semester, code, title, subtitle, department, instructor, credits, type, language, schedule_json, location, capacity, enrolled, status, summary)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (id, semester, code, title, subtitle, department, instructor, credits, type, language, schedule_json, location, capacity, enrolled, status, summary, syllabus_json, grading_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 course_id, semester, code, title, subtitle, dept, teacher, credits,
                 course_type, language, json.dumps(schedule, ensure_ascii=False),
-                location, 60, enrolled, "active", summary
+                location, 60, enrolled, "active", summary, keep_syllabus, keep_grading
             ))
 
             if exists:
@@ -315,28 +472,35 @@ def delete_course(course_id):
 def add_course_review(course_id):
     data = request.get_json(silent=True) or {}
     comment = str(data.get("comment", "")).strip()
+    author = str(data.get("author", "匿名同學")).strip() or "匿名同學"
+    tags = data.get("tags", [])
+
     if not comment:
         return jsonify({"detail": "請填寫修課心得內容"}), 400
 
-    review_id = f"rev_{int(datetime.now().timestamp() * 1000)}"
+    # 不良字眼雙重檢查
+    if contains_profanity(comment) or contains_profanity(author) or any(contains_profanity(str(t)) for t in tags):
+        return jsonify({"detail": "留言或暱稱包含不當／不雅字眼，系統已自動攔截，請修正後再送出。"}), 400
+
+    now_ts = time.time()
+    review_id = f"rev_{int(now_ts * 1000)}"
     dept = str(data.get("dept", "全校學生")).strip() or "全校學生"
-    semester = str(data.get("semester", "115-1")).strip() or "115-1"
-    author = str(data.get("author", "匿名同學")).strip() or "匿名同學"
+    semester = str(data.get("semester", "115-2")).strip() or "115-2"
+    author_token = str(data.get("authorToken", "")).strip()
     rating = float(data.get("rating", 5.0))
     workload = int(data.get("workload", 3))
     sweetness = int(data.get("sweetness", 4))
     clarity = int(data.get("clarity", 5))
-    tags = data.get("tags", [])
-    created_at = datetime.now().strftime("%Y-%m-%d")
+    created_at = datetime.now().strftime("%Y-%m-%d %H:%M")
 
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute('''
-        INSERT INTO reviews (id, course_id, dept, semester, author, rating, workload, sweetness, clarity, comment, tags_json, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO reviews (id, course_id, dept, semester, author, author_token, rating, workload, sweetness, clarity, comment, tags_json, created_at, created_ts)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''', (
-        review_id, course_id, dept, semester, author, rating, workload, sweetness, clarity,
-        comment, json.dumps(tags, ensure_ascii=False), created_at
+        review_id, course_id, dept, semester, author, author_token, rating, workload, sweetness, clarity,
+        comment, json.dumps(tags, ensure_ascii=False), created_at, now_ts
     ))
     conn.commit()
     conn.close()
@@ -346,14 +510,96 @@ def add_course_review(course_id):
         "dept": dept,
         "semester": semester,
         "author": author,
+        "authorToken": author_token,
         "rating": rating,
         "workload": workload,
         "sweetness": sweetness,
         "clarity": clarity,
         "comment": comment,
         "tags": tags,
-        "date": created_at
+        "date": created_at,
+        "createdTs": now_ts
     }), 201
+
+
+@app.route("/api/courses/<course_id>/reviews/<review_id>", methods=["PUT"])
+def edit_course_review(course_id, review_id):
+    data = request.get_json(silent=True) or {}
+    comment = str(data.get("comment", "")).strip()
+    author_token = str(data.get("authorToken", "")).strip()
+    tags = data.get("tags", [])
+
+    if not comment:
+        return jsonify({"detail": "請填寫修課心得內容"}), 400
+
+    if contains_profanity(comment) or any(contains_profanity(str(t)) for t in tags):
+        return jsonify({"detail": "修改內容包含不當／不雅字眼，系統已自動攔截。"}), 400
+
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    rev = c.execute("SELECT * FROM reviews WHERE id = ? AND course_id = ?", (review_id, course_id)).fetchone()
+    if not rev:
+        conn.close()
+        return jsonify({"detail": "找不到該則評價"}), 404
+
+    if not author_token or rev["author_token"] != author_token:
+        conn.close()
+        return jsonify({"detail": "無權限編輯他人的評價"}), 403
+
+    created_ts = float(rev["created_ts"] or 0)
+    if created_ts <= 0 or (time.time() - created_ts) > EDIT_WINDOW_SECONDS:
+        conn.close()
+        return jsonify({"detail": "已超過發表後 3 小時編輯時限，無法再修改此評價。"}), 403
+
+    rating = float(data.get("rating", rev["rating"]))
+    workload = int(data.get("workload", rev["workload"]))
+    sweetness = int(data.get("sweetness", rev["sweetness"]))
+    clarity = int(data.get("clarity", rev["clarity"] or 5))
+
+    c.execute('''
+        UPDATE reviews SET
+            rating = ?,
+            workload = ?,
+            sweetness = ?,
+            clarity = ?,
+            comment = ?,
+            tags_json = ?
+        WHERE id = ?
+    ''', (rating, workload, sweetness, clarity, comment, json.dumps(tags, ensure_ascii=False), review_id))
+    conn.commit()
+    updated_rev = c.execute("SELECT * FROM reviews WHERE id = ?", (review_id,)).fetchone()
+    conn.close()
+
+    return jsonify(serialize_review(updated_rev))
+
+
+@app.route("/api/courses/<course_id>/reviews/<review_id>", methods=["DELETE"])
+def delete_course_review(course_id, review_id):
+    data = request.get_json(silent=True) or {}
+    author_token = str(data.get("authorToken") or request.args.get("authorToken", "")).strip()
+
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    rev = c.execute("SELECT * FROM reviews WHERE id = ? AND course_id = ?", (review_id, course_id)).fetchone()
+    if not rev:
+        conn.close()
+        return jsonify({"detail": "找不到該則評價"}), 404
+
+    if not author_token or rev["author_token"] != author_token:
+        conn.close()
+        return jsonify({"detail": "無權限刪除他人的評價"}), 403
+
+    created_ts = float(rev["created_ts"] or 0)
+    if created_ts <= 0 or (time.time() - created_ts) > EDIT_WINDOW_SECONDS:
+        conn.close()
+        return jsonify({"detail": "已超過發表後 3 小時刪除時限，無法再刪除此評價。"}), 403
+
+    c.execute("DELETE FROM reviews WHERE id = ?", (review_id,))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "deleted", "id": review_id})
 
 
 @app.route("/admin")
