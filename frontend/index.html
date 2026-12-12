@@ -592,15 +592,15 @@
   <!-- ===================================================================== -->
   <!-- 3. 主內容區：多維度篩選面板 + 雙視圖切換 + 課程展示區                   -->
   <!-- ===================================================================== -->
-  <main id="catalogueSection" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+    <main id="catalogueSection" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
     <div class="bg-white dark:bg-darkCard rounded-2xl border border-hairline dark:border-darkBorder p-5 sm:p-6 shadow-estate space-y-4">
+      <!-- 第一排：系所與檢視切換 -->
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
           <span class="font-garamond uppercase tracking-widest text-xs font-semibold text-antiqueGold mr-1 shrink-0">DISCIPLINES</span>
           <select id="deptFilterSelect" onchange="selectDept(this.value)" class="bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder rounded-lg px-3 py-1.5 text-xs font-medium max-w-[240px]">
-  <option value="全部課程">全部系所 (全校)</option>
-</select>
-
+            <option value="全部課程">全部系所 (全校)</option>
+          </select>
         </div>
 
         <div class="flex items-center justify-between sm:justify-end gap-4 pt-3 lg:pt-0 border-t lg:border-t-0 border-hairline dark:border-darkBorder">
@@ -616,18 +616,19 @@
         </div>
       </div>
 
+      <!-- 第二排：基礎篩選條件 + 進階查詢切換鈕 -->
       <div class="pt-4 border-t border-hairline dark:border-darkBorder flex flex-wrap items-center justify-between gap-4 text-xs">
         <div class="flex flex-wrap items-center gap-4 sm:gap-6">
           <div class="flex items-center gap-2">
             <span class="text-taupeMuted">學期：</span>
             <select id="semesterFilterSelect" onchange="updateSemesterFilter(this.value)" class="bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder rounded-lg px-3 py-1.5">
-                <option value="ALL">全部學期</option>
-                <option value="115-2" selected>115-2 學期</option>
-                <option value="115-1">115-1 學期</option>
-                <option value="114-2">114-2 學期</option>
-                <option value="114-1">114-1 學期</option>
-                <option value="113-2">113-2 學期</option>
-                <option value="113-2">113-1 學期</option>
+              <option value="ALL">全部學期</option>
+              <option value="115-2" selected>115-2 學期</option>
+              <option value="115-1">115-1 學期</option>
+              <option value="114-2">114-2 學期</option>
+              <option value="114-1">114-1 學期</option>
+              <option value="113-2">113-2 學期</option>
+              <option value="113-1">113-1 學期</option>
             </select>
           </div>
           <div class="flex items-center gap-2">
@@ -651,14 +652,73 @@
           </label>
         </div>
 
-        <button onclick="resetAllFilters()" class="text-taupeMuted hover:text-burgundyAlert inline-flex items-center gap-1.5">
-          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i><span>重設所有條件</span>
-        </button>
+        <div class="flex items-center gap-4">
+          <button id="toggleAdvancedBtn" onclick="toggleAdvancedFilters()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-champagneCream/80 dark:bg-darkBg border border-hairline dark:border-darkBorder text-espresso dark:text-stone-200 hover:border-antiqueGold transition-colors font-medium">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-antiqueGold"></i>
+            <span>進階查詢</span>
+            <span id="advancedFilterBadge" class="hidden ml-0.5 px-1.5 py-0.2 rounded-full bg-antiqueGold text-white text-[10px] font-bold">0</span>
+            <i id="advancedChevron" data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200"></i>
+          </button>
+
+          <button onclick="resetAllFilters()" class="text-taupeMuted hover:text-burgundyAlert inline-flex items-center gap-1.5">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i><span>重設所有條件</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 第三排：可折疊進階查詢面板（含獨立節次選單） -->
+      <div id="advancedFilterPanel" class="hidden pt-4 border-t border-dashed border-hairline dark:border-darkBorder flex flex-wrap items-center gap-4 sm:gap-6 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="text-taupeMuted">修別 / 課別：</span>
+          <select id="typeFilterSelect" onchange="updateAdvancedFilter('selectedType', this.value)" class="bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder rounded-lg px-3 py-1.5">
+            <option value="ALL">全部課別</option>
+            <option value="必修">必修課程</option>
+            <option value="選修">選修課程</option>
+            <option value="通識">通識課程</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="text-taupeMuted">學分數：</span>
+          <select id="creditsFilterSelect" onchange="updateAdvancedFilter('selectedCredits', this.value)" class="bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder rounded-lg px-3 py-1.5">
+            <option value="ALL">不限學分</option>
+            <option value="1">1 學分</option>
+            <option value="2">2 學分</option>
+            <option value="3+">3 學分以上</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="text-taupeMuted">上課節次：</span>
+          <select id="periodFilterSelect" onchange="updateAdvancedFilter('selectedPeriod', this.value)" class="bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder rounded-lg px-3 py-1.5">
+            <option value="ALL">全部節次</option>
+            <option value="1">第 1 節 (08:10~09:00)</option>
+            <option value="2">第 2 節 (09:10~10:00)</option>
+            <option value="3">第 3 節 (10:10~11:00)</option>
+            <option value="4">第 4 節 (11:10~12:00)</option>
+            <option value="5">第 5 節 (13:10~14:00)</option>
+            <option value="6">第 6 節 (14:10~15:00)</option>
+            <option value="7">第 7 節 (15:10~16:00)</option>
+            <option value="8">第 8 節 (16:10~17:00)</option>
+            <option value="9">第 9 節 (17:10~18:00)</option>
+            <option value="10">第 10 節 (18:10~19:00)</option>
+            <option value="11">第 11 節 (19:10~20:00)</option>
+            <option value="12">第 12 節 (20:10~21:00)</option>
+            <option value="13">第 13 節 (21:10~22:00)</option>
+            <option value="14">第 14 節 (22:10~23:00)</option>
+          </select>
+        </div>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none px-3 py-1.5 rounded-lg bg-champagneCream/50 dark:bg-darkBg border border-hairline dark:border-darkBorder hover:border-antiqueGold/60 transition-colors">
+          <input id="hideConflictCheckbox" type="checkbox" onchange="updateAdvancedFilter('hideConflicts', this.checked)" class="w-4 h-4 accent-[#4E6354]" />
+          <span class="font-medium text-espresso dark:text-stone-200">僅顯示「與我預選課表不衝堂」的課程</span>
+        </label>
       </div>
     </div>
 
     <div id="courseCatalogueContainer"></div>
   </main>
+
 
   <!-- 頁尾 -->
   <footer class="border-t border-hairline dark:border-darkBorder bg-champagneCream/50 dark:bg-darkCard/50 mt-14">
@@ -1626,38 +1686,135 @@
       renderCourses();
     }
 
-    function resetAllFilters() {
+        function resetAllFilters() {
       state.searchQuery = '';
       state.selectedDept = '全部課程';
       state.selectedLang = '全部';
       state.selectedSemester = 'ALL';
       state.selectedDay = 'ALL';
       state.onlyAvailable = false;
+      state.selectedType = 'ALL';
+      state.selectedCredits = 'ALL';
+      state.selectedPeriod = 'ALL';
+      state.hideConflicts = false;
+
       document.getElementById('searchInput').value = '';
       document.getElementById('semesterFilterSelect').value = 'ALL';
       document.getElementById('dayFilterSelect').value = 'ALL';
       document.getElementById('onlyAvailableCheckbox').checked = false;
+      document.getElementById('typeFilterSelect').value = 'ALL';
+      document.getElementById('creditsFilterSelect').value = 'ALL';
+      document.getElementById('periodFilterSelect').value = 'ALL';
+      document.getElementById('hideConflictCheckbox').checked = false;
+
+      updateAdvancedBadge();
       renderFilterControls();
       renderCourses();
     }
 
+    // 展開／收合進階查詢面板
+    function toggleAdvancedFilters() {
+      const panel = document.getElementById('advancedFilterPanel');
+      const chevron = document.getElementById('advancedChevron');
+      const isHidden = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden');
+      if (chevron) {
+        chevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+      }
+    }
+
+    // 更新進階篩選條件與徽章數量
+    function updateAdvancedFilter(key, value) {
+      state[key] = value;
+      updateAdvancedBadge();
+      renderCourses();
+    }
+
+    function updateAdvancedBadge() {
+      let count = 0;
+      if (state.selectedType && state.selectedType !== 'ALL') count++;
+      if (state.selectedCredits && state.selectedCredits !== 'ALL') count++;
+      if (state.selectedPeriod && state.selectedPeriod !== 'ALL') count++;
+      if (state.hideConflicts) count++;
+
+      const badge = document.getElementById('advancedFilterBadge');
+      if (!badge) return;
+      if (count > 0) {
+        badge.textContent = count;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
     function getFilteredCourses() {
+      const selectedType = state.selectedType || 'ALL';
+      const selectedCredits = state.selectedCredits || 'ALL';
+      const selectedPeriod = state.selectedPeriod || 'ALL';
+      const hideConflicts = Boolean(state.hideConflicts);
+
+      // 預先取出目前已選課程物件，供「排除衝堂」條件比對
+      const selectedCourses = hideConflicts
+        ? state.selectedCourseIds.map(id => COURSES_DATA.find(item => item.id === id)).filter(Boolean)
+        : [];
+
       return COURSES_DATA.filter(c => {
+        // 1. 關鍵字搜尋（課號、課名、教師）
         if (state.searchQuery) {
           const q = state.searchQuery.toLowerCase();
-          const matchCode = c.code.toLowerCase() === q;
-          const matchTitle = c.title.toLowerCase().includes(q);
-          const matchTeacher = c.instructor.toLowerCase().includes(q);
+          const matchCode = (c.code || '').toLowerCase().includes(q);
+          const matchTitle = (c.title || '').toLowerCase().includes(q);
+          const matchTeacher = (c.instructor || '').toLowerCase().includes(q);
           if (!matchCode && !matchTitle && !matchTeacher) return false;
         }
+
+        // 2. 基礎篩選（系所、語言、學期、星期、尚有名額）
         if (state.selectedDept !== '全部課程' && c.department !== state.selectedDept) return false;
         if (state.selectedLang !== '全部' && c.language !== state.selectedLang) return false;
         if (state.selectedSemester !== 'ALL' && c.semester !== state.selectedSemester) return false;
-        if (state.selectedDay !== 'ALL' && !c.schedule.some(s => s.day === Number(state.selectedDay))) return false;
+        if (state.selectedDay !== 'ALL' && !(c.schedule || []).some(s => s.day === Number(state.selectedDay))) return false;
         if (state.onlyAvailable && (c.status === 'cancelled' || c.enrolled >= c.capacity)) return false;
+
+        // 3. 進階篩選：課別（必修／選修／通識）
+        if (selectedType !== 'ALL') {
+          if (!(c.type || '').includes(selectedType)) return false;
+        }
+
+        // 4. 進階篩選：學分數
+        if (selectedCredits !== 'ALL') {
+          const cred = Number(c.credits || 0);
+          if (selectedCredits === '3+') {
+            if (cred < 3) return false;
+          } else if (cred !== Number(selectedCredits)) {
+            return false;
+          }
+        }
+
+        // 5. 進階篩選：單一上課節次（支援與「上課星期」交叉精準比對）
+        if (selectedPeriod !== 'ALL') {
+          const targetPeriod = Number(selectedPeriod);
+          const schedules = c.schedule || [];
+          const matchPeriod = schedules.some(s => {
+            if (state.selectedDay !== 'ALL' && Number(s.day) !== Number(state.selectedDay)) {
+              return false;
+            }
+            const periods = Array.isArray(s.periods) ? s.periods.map(Number) : [Number(s.period)];
+            return periods.includes(targetPeriod);
+          });
+          if (!matchPeriod) return false;
+        }
+
+        // 6. 進階篩選：排除與目前預選課表衝堂的課程
+        if (hideConflicts && selectedCourses.length > 0) {
+          if (state.selectedCourseIds.includes(c.id)) return false;
+          const hasConflict = selectedCourses.some(existing => isScheduleOverlap(c.schedule, existing.schedule));
+          if (hasConflict) return false;
+        }
+
         return true;
       });
     }
+
 
     function formatScheduleText(sched) {
       return sched.map(s => `${DAY_LABELS[s.day]} 第 ${Math.min(...s.periods)}–${Math.max(...s.periods)} 節`).join('、');
