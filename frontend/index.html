@@ -2342,12 +2342,14 @@
       setTimeout(() => document.getElementById('detailDrawerBackdrop').classList.add('hidden'), 350);
     }
 
-    // 模擬週課表與衝堂偵測
+        // 模擬週課表、衝堂偵測與學分上限（25學分）把關
     function toggleCourseSelection(courseId, event) {
       if (event) event.stopPropagation();
+      const MAX_CREDITS = 25; // 北護單學期選課學分上限
       const course = COURSES_DATA.find(c => c.id === courseId);
       if (!course) return;
 
+      // 1. 若已在預選課表中 -> 執行移出
       if (state.selectedCourseIds.includes(courseId)) {
         state.selectedCourseIds = state.selectedCourseIds.filter(id => id !== courseId);
         updateAllUI();
@@ -2355,6 +2357,14 @@
         return;
       }
 
+      // 計算目前預選總學分
+      const currentCredits = state.selectedCourseIds.reduce((sum, id) => {
+        const c = COURSES_DATA.find(item => item.id === id);
+        return sum + (c ? Number(c.credits || 0) : 0);
+      }, 0);
+      const newCourseCredits = Number(course.credits || 0);
+
+      // 2. 衝堂偵測
       const conflicts = state.selectedCourseIds
         .map(id => COURSES_DATA.find(c => c.id === id))
         .filter(existing => existing && isScheduleOverlap(course.schedule, existing.schedule));
@@ -2364,19 +2374,39 @@
         document.getElementById('conflictMessage').textContent = `欲加入的「${course.title}」與現有課表時段重疊：`;
         document.getElementById('conflictDetailBox').innerHTML = conflicts.map(c => `<div>• [${c.code}] ${c.title}（${formatScheduleText(c.schedule)}）</div>`).join('');
         document.getElementById('replaceConflictBtn').onclick = () => {
-          state.selectedCourseIds = state.selectedCourseIds.filter(id => !state.pendingConflictSwap.conflictIds.includes(id)).concat(state.pendingConflictSwap.newId);
+          // 取代衝堂課程前，先計算「扣除被取代課程後 + 新課程」的總學分是否超過 25 學分
+          const removedCredits = conflicts.reduce((sum, c) => sum + Number(c.credits || 0), 0);
+          const projectedCredits = currentCredits - removedCredits + newCourseCredits;
+
+          if (projectedCredits > MAX_CREDITS) {
+            closeModal('conflictModal');
+            showToast(`取代後總學分將達 ${projectedCredits} 學分，超過單學期上限 (${MAX_CREDITS} 學分)！`, 'error');
+            return;
+          }
+
+          state.selectedCourseIds = state.selectedCourseIds
+            .filter(id => !state.pendingConflictSwap.conflictIds.includes(id))
+            .concat(state.pendingConflictSwap.newId);
           closeModal('conflictModal');
           updateAllUI();
-          showToast('已取代衝堂課程並更新課表', 'success');
+          showToast(`已取代衝堂課程（目前共 ${projectedCredits} 學分）`, 'success');
         };
         openModal('conflictModal');
         return;
       }
 
+      // 3. 無衝堂時，檢核單學期學分上限（25 學分）
+      if (currentCredits + newCourseCredits > MAX_CREDITS) {
+        showToast(`無法加入：加入後將達 ${currentCredits + newCourseCredits} 學分，超過單學期上限 (${MAX_CREDITS} 學分)！`, 'error');
+        return;
+      }
+
+      // 4. 通過所有檢核，正式加入預選課表
       state.selectedCourseIds.push(courseId);
       updateAllUI();
-      showToast(`已加入預選課表：「${course.title}」`, 'success');
+      showToast(`已加入預選課表：「${course.title}」（目前 ${currentCredits + newCourseCredits}/${MAX_CREDITS} 學分）`, 'success');
     }
+
 
     function openTimetableDrawer() {
       renderTimetableGrid();
