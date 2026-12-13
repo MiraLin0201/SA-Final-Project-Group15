@@ -71,6 +71,18 @@ def init_db():
             created_ts REAL
         )
     ''')
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS users (
+            account_id TEXT PRIMARY KEY,
+            password TEXT NOT NULL,
+            name TEXT NOT NULL,
+            department TEXT,
+            role TEXT NOT NULL,
+            phone TEXT,
+            backup_email TEXT,
+            is_active INTEGER DEFAULT 1
+        )
+    ''')
 
     # 舊資料庫無痛自動補齊新欄位（若已存在則略過）
     existing_course_cols = [row[1] for row in c.execute("PRAGMA table_info(courses)").fetchall()]
@@ -84,6 +96,19 @@ def init_db():
         c.execute("ALTER TABLE reviews ADD COLUMN author_token TEXT")
     if "created_ts" not in existing_review_cols:
         c.execute("ALTER TABLE reviews ADD COLUMN created_ts REAL")
+
+    # 寫入系統預設測試帳號（若已存在則略過，保留管理者在後台修改的設定）
+    default_users = [
+        ('admin01', '123456', '王教務管理員', '教務處課務組', 'admin', '02-28227101 #2310', 'admin@ntunhs.edu.tw', 1),
+        ('prof01', '123456', '林淑芬 教授', '護理系', 'teacher', '02-28227101 #3105', 'sflin@ntunhs.edu.tw', 1),
+        ('11214001', '123456', '陳怡君', '護理系 三年級', 'student', '0912-345-678', '11214001@ntunhs.edu.tw', 1),
+    ]
+    for u in default_users:
+        c.execute('''
+            INSERT OR IGNORE INTO users
+            (account_id, password, name, department, role, phone, backup_email, is_active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ''', u)
 
     conn.commit()
     conn.close()
@@ -196,6 +221,18 @@ def serialize_review(rev) -> dict:
     }
 
 
+def serialize_user(u) -> dict:
+    return {
+        "accountId": u["account_id"],
+        "name": u["name"],
+        "department": u["department"] or "",
+        "role": u["role"],
+        "phone": u["phone"] or "",
+        "backupEmail": u["backup_email"] or "",
+        "isActive": bool(u["is_active"])
+    }
+
+
 def get_default_grading(course_type: str, title: str) -> list:
     t = f"{course_type} {title}"
     if any(k in t for k in ["實習", "實驗", "實作", "專題", "臨床"]):
@@ -216,6 +253,8 @@ def get_default_grading(course_type: str, title: str) -> list:
         {"item": "期末評量", "percentage": 45, "note": "期末考或總結性報告（系統參考範本）"}
     ]
 
+
+# ==================== 課程與教學計畫 API ====================
 
 @app.route("/api/courses", methods=["GET"])
 def get_courses():
@@ -495,6 +534,8 @@ def delete_course(course_id):
     return jsonify({"status": "deleted", "id": course_id})
 
 
+# ==================== 課程評價與留言過濾 API ====================
+
 @app.route("/api/courses/<course_id>/reviews", methods=["POST"])
 def add_course_review(course_id):
     data = request.get_json(silent=True) or {}
@@ -628,6 +669,141 @@ def delete_course_review(course_id, review_id):
     conn.close()
     return jsonify({"status": "deleted", "id": review_id})
 
+
+# ==================== 登入驗證與師生帳號管理 API ====================
+
+@app.route("/api/auth/login", methods=["POST"])
+def auth_login():
+    data = request.get_json(silent=True) or {}
+    acc = str(data.get("accountId", "")).strip()
+    pwd = str(data.get("password", ""))
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    u = conn.execute("SELECT * FROM users WHERE account_id = ? AND password = ?", (acc, pwd)).fetchone()
+    conn.close()
+    if not u:
+        return jsonify({"detail": "ePortfolio 帳號或密碼錯誤"}), 401
+    if not u["is_active"]:
+        return jsonify({"detail": "此帳號已被教務處停用，請洽管理員"}), 403
+    return jsonify(serialize_user(u))
+
+
+@app.route("/api/users", methods=["GET"])
+def get_users():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute("SELECT * FROM users ORDER BY role ASC, account_id ASC").fetchall()
+    conn.close()
+    return jsonify([serialize_user(r) for r in rows])
+
+
+@app.route("/api/users", methods=["POST"])
+def create_user():
+    data = request.get_json(silent=True) or {}
+    acc = str(data.get("accountId", "")).strip()
+    name = str(data.get("name", "")).strip()
+    pwd = str(data.get("password", "123456")).strip() or "123456"
+    role = str(data.get("role", "student")).strip()
+    dept = str(data.get("department", "")).strip()
+    phone = str(data.get("phone", "")).strip()
+    email = str(data.get("backupEmail", "")).strip()
+
+    if not acc or not name:
+        return jsonify({"detail": "請填寫帳號（學號／職編）與姓名"}), 400
+    if role not in ("student", "teacher", "admin"):
+        return jsonify({"detail": "無效的身分權限角色"}), 400
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    exists = c.execute("SELECT 1 FROM users WHERE account_id = ?", (acc,)).fetchone()
+    if exists:
+        conn.close()
+        return jsonify({"detail": f"帳號 {acc} 已存在，請勿重複建立"}), 409
+
+    c.execute('''
+        INSERT INTO users (account_id, password, name, department, role, phone, backup_email, is_active)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+    ''', (acc, pwd, name, dept, role, phone, email))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "created", "accountId": acc}), 201
+
+
+@app.route("/api/users/<account_id>", methods=["PUT"])
+def update_user(account_id):
+    data = request.get_json(silent=True) or {}
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    u = c.execute("SELECT * FROM users WHERE account_id = ?", (account_id,)).fetchone()
+    if not u:
+        conn.close()
+        return jsonify({"detail": "找不到該帳號"}), 404
+
+    new_name = str(data.get("name", u["name"])).strip() or u["name"]
+    new_dept = str(data.get("department", u["department"] or "")).strip()
+    new_role = str(data.get("role", u["role"])).strip()
+    new_phone = str(data.get("phone", u["phone"] or "")).strip()
+    new_email = str(data.get("backupEmail", u["backup_email"] or "")).strip()
+    new_active = 1 if data.get("isActive", bool(u["is_active"])) else 0
+    new_pwd = str(data.get("password", "")).strip() or u["password"]
+
+    c.execute('''
+        UPDATE users SET
+            name = ?, department = ?, role = ?, phone = ?, backup_email = ?, is_active = ?, password = ?
+        WHERE account_id = ?
+    ''', (new_name, new_dept, new_role, new_phone, new_email, new_active, new_pwd, account_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "updated", "accountId": account_id})
+
+
+@app.route("/api/users/<account_id>", methods=["DELETE"])
+def delete_user(account_id):
+    if account_id == "admin01":
+        return jsonify({"detail": "系統預設最高管理員（admin01）不可刪除"}), 400
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("DELETE FROM users WHERE account_id = ?", (account_id,))
+    deleted = c.rowcount
+    conn.commit()
+    conn.close()
+    if deleted == 0:
+        return jsonify({"detail": "找不到該帳號"}), 404
+    return jsonify({"status": "deleted", "accountId": account_id})
+
+
+@app.route("/api/users/sync-teachers", methods=["POST"])
+def sync_teachers_from_courses():
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    rows = c.execute("SELECT DISTINCT instructor, department FROM courses WHERE instructor IS NOT NULL AND instructor != ''").fetchall()
+    existing_names = {r[0] for r in c.execute("SELECT name FROM users WHERE role = 'teacher'").fetchall()}
+
+    added = 0
+    idx = 100
+    for instructor_raw, dept in rows:
+        for name in [n.strip() for n in str(instructor_raw).split(",") if n.strip() and n.strip() != "教師未定"]:
+            if name in existing_names:
+                continue
+            acc = f"t{idx:04d}"
+            while c.execute("SELECT 1 FROM users WHERE account_id = ?", (acc,)).fetchone():
+                idx += 1
+                acc = f"t{idx:04d}"
+            c.execute('''
+                INSERT INTO users (account_id, password, name, department, role, phone, backup_email, is_active)
+                VALUES (?, '123456', ?, ?, 'teacher', '', ?, 1)
+            ''', (acc, name, dept or "全校教師", f"{acc}@ntunhs.edu.tw"))
+            existing_names.add(name)
+            added += 1
+            idx += 1
+
+    conn.commit()
+    conn.close()
+    return jsonify({"added": added})
+
+
+# ==================== 頁面路由 ====================
 
 @app.route("/admin")
 def serve_admin():

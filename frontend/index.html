@@ -1183,7 +1183,7 @@
       }
     }
 
-        function submitLogin(e) {
+    async function submitLogin(e) {
       e.preventDefault();
       const acc = document.getElementById('loginAccountInput').value.trim();
       const pwd = document.getElementById('loginPasswordInput').value;
@@ -1195,11 +1195,27 @@
         return;
       }
 
-      const found = USERS_DB.find(u => u.accountId === acc && u.password === pwd);
-      if (!found) {
-        showToast('ePortfolio 帳號或密碼錯誤', 'error');
-        generateCaptcha();
-        return;
+      let found = null;
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accountId: acc, password: pwd })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.detail || 'ePortfolio 帳號或密碼錯誤', 'error');
+          generateCaptcha();
+          return;
+        }
+        found = data;
+      } catch (err) {
+        found = USERS_DB.find(u => u.accountId === acc && u.password === pwd);
+        if (!found) {
+          showToast('ePortfolio 帳號或密碼錯誤', 'error');
+          generateCaptcha();
+          return;
+        }
       }
 
       // 系統管理者身分分流：直接進入獨立的教務處管理後台（/admin）
@@ -1225,6 +1241,7 @@
       updateAllUI();
       showToast(`歡迎登入，${found.name}（${found.role.toUpperCase()}）`, 'success');
     }
+
 
 
     function saveProfileChanges(e) {

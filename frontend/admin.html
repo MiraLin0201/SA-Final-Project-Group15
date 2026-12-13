@@ -57,15 +57,15 @@
     <div class="w-full max-w-md bg-white border border-hairline rounded-2xl p-8 shadow-sm">
       <div class="font-mono text-xs tracking-widest text-antiqueGoldDark uppercase mb-2">NTUNHS ACADEMIC AFFAIRS</div>
       <h2 class="font-serif text-2xl font-bold mb-2">課務管理者身分驗證</h2>
-      <p class="text-xs text-taupeMuted mb-6 leading-relaxed">此工作台僅限教務處課務管理人員進入，用以匯入全校開課資料與維護課程資料庫。</p>
+      <p class="text-xs text-taupeMuted mb-6 leading-relaxed">此工作台僅限教務處課務管理人員進入，用以匯入全校開課資料與維護師生帳號權限。</p>
       <form onsubmit="handleAdminLogin(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-medium text-taupeMuted mb-1.5">管理者帳號</label>
-          <input id="adminAccount" type="text" value="admin@ntunhs.edu.tw" required class="w-full px-3.5 py-2.5 rounded-lg border border-hairline text-sm focus:outline-none focus:border-antiqueGold" />
+          <input id="adminAccount" type="text" value="admin01" required class="w-full px-3.5 py-2.5 rounded-lg border border-hairline text-sm focus:outline-none focus:border-antiqueGold" />
         </div>
         <div>
           <label class="block text-xs font-medium text-taupeMuted mb-1.5">系統通行碼（原型展示任意輸入即可）</label>
-          <input id="adminPass" type="password" value="••••••••" required class="w-full px-3.5 py-2.5 rounded-lg border border-hairline text-sm focus:outline-none focus:border-antiqueGold" />
+          <input id="adminPass" type="password" value="123456" required class="w-full px-3.5 py-2.5 rounded-lg border border-hairline text-sm focus:outline-none focus:border-antiqueGold" />
         </div>
         <button type="submit" class="w-full py-2.5 rounded-lg bg-espresso text-white text-sm font-semibold hover:bg-antiqueGoldDark transition">
           登入課務管理中心
@@ -76,106 +76,250 @@
 
   <!-- 管理者主工作台 -->
   <main id="adminWorkspace" class="hidden max-w-7xl w-full mx-auto px-6 py-8 space-y-6">
-    <!-- 數據統計卡片 -->
-    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="bg-white border border-hairline rounded-xl p-5">
-        <div class="text-xs text-taupeMuted">資料庫總課程數</div>
-        <div id="statTotalCourses" class="font-serif text-3xl font-bold mt-1">0</div>
+    <!-- 主功能分頁切換列 -->
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
+      <div class="inline-flex p-1 rounded-xl bg-champagneCream border border-hairline">
+        <button id="tabBtnCourses" onclick="switchAdminTab('courses')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-espresso text-white transition flex items-center gap-1.5">
+          <i data-lucide="book-open" class="w-3.5 h-3.5"></i> 全校課程與大綱管理
+        </button>
+        <button id="tabBtnUsers" onclick="switchAdminTab('users')" class="px-4 py-2 rounded-lg text-xs font-semibold text-taupeMuted hover:text-espresso transition flex items-center gap-1.5">
+          <i data-lucide="users" class="w-3.5 h-3.5"></i> 學生與教師帳號管理
+        </button>
       </div>
-      <div class="bg-white border border-hairline rounded-xl p-5">
-        <div class="text-xs text-taupeMuted">涵蓋系所與學制數</div>
-        <div id="statTotalDepts" class="font-serif text-3xl font-bold mt-1">0</div>
-      </div>
-      <div class="bg-white border border-hairline rounded-xl p-5">
-        <div class="text-xs text-taupeMuted">已匯入學期數</div>
-        <div id="statTotalSems" class="font-serif text-3xl font-bold mt-1">0</div>
-      </div>
-    </section>
+      <div class="text-xs text-taupeMuted font-mono">NTUNHS ROLE-BASED ACCESS CONTROL</div>
+    </div>
 
-    <!-- 北護 Excel 課表批次匯入區 -->
-    <section class="bg-white border border-hairline rounded-2xl p-6">
-      <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
-        <div>
-          <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">BATCH EXCEL IMPORT</span>
-          <h2 class="font-serif text-xl font-bold mt-0.5">北護官方開課 Excel 批次匯入（支援多檔同時上傳）</h2>
+    <!-- ==================== 分頁一：全校課程與大綱管理 ==================== -->
+    <div id="panelCourses" class="space-y-6">
+      <!-- 數據統計卡片 -->
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white border border-hairline rounded-xl p-5">
+          <div class="text-xs text-taupeMuted">資料庫總課程數</div>
+          <div id="statTotalCourses" class="font-serif text-3xl font-bold mt-1">0</div>
         </div>
-      </div>
-      <div class="bg-champagneCream/60 border border-dashed border-antiqueGold/60 rounded-xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div class="text-xs text-taupeMuted space-y-1">
-          <p class="font-semibold text-espresso text-sm">請選擇教務系統匯出的 .xls 或 .xlsx 課表檔案</p>
-          <p>系統將自動解析「學期、科目代碼、系所代碼與第 4 碼學制（四技／二技／碩士班）」並寫入 SQLite 資料庫。</p>
+        <div class="bg-white border border-hairline rounded-xl p-5">
+          <div class="text-xs text-taupeMuted">涵蓋系所與學制數</div>
+          <div id="statTotalDepts" class="font-serif text-3xl font-bold mt-1">0</div>
         </div>
-        <div class="flex items-center gap-3 shrink-0">
-          <input id="excelFileInput" type="file" accept=".xls,.xlsx" multiple class="text-xs file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-espresso file:text-white hover:file:bg-antiqueGoldDark cursor-pointer" />
-          <button onclick="uploadBatchExcel()" class="px-4 py-2 rounded-lg bg-botanicalSage text-white text-xs font-semibold hover:opacity-90 transition shrink-0">
-            開始匯入資料庫
+        <div class="bg-white border border-hairline rounded-xl p-5">
+          <div class="text-xs text-taupeMuted">已匯入學期數</div>
+          <div id="statTotalSems" class="font-serif text-3xl font-bold mt-1">0</div>
+        </div>
+      </section>
+
+      <!-- 北護 Excel 課表批次匯入區 -->
+      <section class="bg-white border border-hairline rounded-2xl p-6">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+          <div>
+            <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">BATCH EXCEL IMPORT</span>
+            <h2 class="font-serif text-xl font-bold mt-0.5">北護官方開課 Excel 批次匯入（支援多檔同時上傳）</h2>
+          </div>
+        </div>
+        <div class="bg-champagneCream/60 border border-dashed border-antiqueGold/60 rounded-xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="text-xs text-taupeMuted space-y-1">
+            <p class="font-semibold text-espresso text-sm">請選擇教務系統匯出的 .xls 或 .xlsx 課表檔案</p>
+            <p>系統將自動解析「學期、科目代碼、系所代碼與第 4 碼學制（四技／二技／碩士班）」並寫入 SQLite 資料庫。</p>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <input id="excelFileInput" type="file" accept=".xls,.xlsx" multiple class="text-xs file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-espresso file:text-white hover:file:bg-antiqueGoldDark cursor-pointer" />
+            <button onclick="uploadBatchExcel()" class="px-4 py-2 rounded-lg bg-botanicalSage text-white text-xs font-semibold hover:opacity-90 transition shrink-0">
+              開始匯入資料庫
+            </button>
+          </div>
+        </div>
+        <div id="importLogBox" class="hidden mt-4 p-4 rounded-xl bg-estateIvory border border-hairline text-xs font-mono space-y-1"></div>
+      </section>
+
+      <!-- 全校課程資料庫維護總表 -->
+      <section class="bg-white border border-hairline rounded-2xl p-6">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+          <div>
+            <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">COURSE REPOSITORY</span>
+            <h2 class="font-serif text-xl font-bold mt-0.5">全校課程資料庫總表</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="adminSemesterFilter" onchange="resetAndRenderTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white font-mono">
+              <option value="ALL">全部學期</option>
+            </select>
+            <select id="adminDeptFilter" onchange="resetAndRenderTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white">
+              <option value="ALL">全部系所與學制</option>
+            </select>
+            <input id="adminSearchInput" oninput="resetAndRenderTable()" type="text" placeholder="搜尋課名、代碼或教師..." class="px-3 py-2 rounded-lg border border-hairline text-xs w-56" />
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-champagneCream text-taupeMuted border-b border-hairline">
+                <th class="p-3 whitespace-nowrap">學期</th>
+                <th class="p-3 whitespace-nowrap">科目代碼</th>
+                <th class="p-3">課程名稱</th>
+                <th class="p-3">開課系所與學制</th>
+                <th class="p-3">授課教師</th>
+                <th class="p-3 whitespace-nowrap">計分狀態</th>
+                <th class="p-3 text-right whitespace-nowrap">操作</th>
+              </tr>
+            </thead>
+            <tbody id="adminCourseTbody" class="divide-y divide-hairline"></tbody>
+          </table>
+        </div>
+
+        <!-- 分頁與總筆數導覽列 -->
+        <div class="mt-4 pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3 text-xs text-taupeMuted">
+          <div id="paginationInfo">載入中...</div>
+          <div class="flex items-center gap-2">
+            <select id="adminPageSize" onchange="resetAndRenderTable()" class="px-2.5 py-1.5 rounded-lg border border-hairline bg-white text-xs">
+              <option value="100" selected>每頁 100 筆</option>
+              <option value="300">每頁 300 筆</option>
+              <option value="1000">每頁 1,000 筆</option>
+              <option value="99999">顯示全部</option>
+            </select>
+            <button id="prevPageBtn" onclick="changeAdminPage(-1)" class="px-3 py-1.5 rounded-lg border border-hairline bg-white hover:bg-estateIvory disabled:opacity-40">
+              上一頁
+            </button>
+            <span id="pageIndicator" class="font-mono px-2">1 / 1</span>
+            <button id="nextPageBtn" onclick="changeAdminPage(1)" class="px-3 py-1.5 rounded-lg border border-hairline bg-white hover:bg-estateIvory disabled:opacity-40">
+              下一頁
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== 分頁二：學生與教師帳號管理 ==================== -->
+    <div id="panelUsers" class="hidden space-y-6">
+      <!-- 帳號統計卡片 -->
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white border border-hairline rounded-xl p-5">
+          <div class="text-xs text-taupeMuted">在校學生帳號數</div>
+          <div id="statStudentCount" class="font-serif text-3xl font-bold mt-1">0</div>
+        </div>
+        <div class="bg-white border border-hairline rounded-xl p-5">
+          <div class="text-xs text-taupeMuted">授課教師帳號數</div>
+          <div id="statTeacherCount" class="font-serif text-3xl font-bold mt-1">0</div>
+        </div>
+        <div class="bg-white border border-hairline rounded-xl p-5">
+          <div class="text-xs text-taupeMuted">教務管理員帳號數</div>
+          <div id="statAdminCount" class="font-serif text-3xl font-bold mt-1">0</div>
+        </div>
+      </section>
+
+      <!-- 新增帳號與從課表同步教師工具列 -->
+      <section class="bg-white border border-hairline rounded-2xl p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">USER & ROLE MANAGEMENT</span>
+            <h2 class="font-serif text-xl font-bold mt-0.5">新增師生帳號或從課表同步教師名單</h2>
+          </div>
+          <button type="button" onclick="syncTeachersFromCourses()" class="px-4 py-2 rounded-lg border border-antiqueGold text-antiqueGoldDark hover:bg-antiqueGold hover:text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 一鍵從開課課表匯入全校教師帳號
           </button>
         </div>
-      </div>
-      <div id="importLogBox" class="hidden mt-4 p-4 rounded-xl bg-estateIvory border border-hairline text-xs font-mono space-y-1"></div>
-    </section>
 
-    <!-- 全校課程資料庫維護總表 -->
-    <section class="bg-white border border-hairline rounded-2xl p-6">
-      <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
-        <div>
-          <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">COURSE REPOSITORY</span>
-          <h2 class="font-serif text-xl font-bold mt-0.5">全校課程資料庫總表</h2>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="adminSemesterFilter" onchange="resetAndRenderTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white font-mono">
-            <option value="ALL">全部學期</option>
+        <form onsubmit="handleCreateUser(event)" class="grid grid-cols-1 sm:grid-cols-6 gap-3 bg-champagneCream/50 p-4 rounded-xl border border-hairline text-xs">
+          <select id="newUserRole" class="px-3 py-2 rounded-lg border border-hairline bg-white font-semibold">
+            <option value="student">在校學生 (student)</option>
+            <option value="teacher">授課教師 (teacher)</option>
+            <option value="admin">課程管理者 (admin)</option>
           </select>
-          <select id="adminDeptFilter" onchange="resetAndRenderTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white">
-            <option value="ALL">全部系所與學制</option>
-          </select>
-          <input id="adminSearchInput" oninput="resetAndRenderTable()" type="text" placeholder="搜尋課名、代碼或教師..." class="px-3 py-2 rounded-lg border border-hairline text-xs w-56" />
-        </div>
-      </div>
-
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-xs">
-          <thead>
-            <tr class="bg-champagneCream text-taupeMuted border-b border-hairline">
-              <th class="p-3 whitespace-nowrap">學期</th>
-              <th class="p-3 whitespace-nowrap">科目代碼</th>
-              <th class="p-3">課程名稱</th>
-              <th class="p-3">開課系所與學制</th>
-              <th class="p-3">授課教師</th>
-              <th class="p-3 whitespace-nowrap">計分狀態</th>
-              <th class="p-3 text-right whitespace-nowrap">操作</th>
-            </tr>
-          </thead>
-          <tbody id="adminCourseTbody" class="divide-y divide-hairline"></tbody>
-        </table>
-      </div>
-
-      <!-- 分頁與總筆數導覽列 -->
-      <div class="mt-4 pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3 text-xs text-taupeMuted">
-        <div id="paginationInfo">載入中...</div>
-        <div class="flex items-center gap-2">
-          <select id="adminPageSize" onchange="resetAndRenderTable()" class="px-2.5 py-1.5 rounded-lg border border-hairline bg-white text-xs">
-            <option value="100" selected>每頁 100 筆</option>
-            <option value="300">每頁 300 筆</option>
-            <option value="1000">每頁 1,000 筆</option>
-            <option value="99999">顯示全部</option>
-          </select>
-          <button id="prevPageBtn" onclick="changeAdminPage(-1)" class="px-3 py-1.5 rounded-lg border border-hairline bg-white hover:bg-estateIvory disabled:opacity-40">
-            上一頁
+          <input id="newUserAccount" type="text" placeholder="帳號（學號或職編）*" required class="px-3 py-2 rounded-lg border border-hairline bg-white font-mono" />
+          <input id="newUserName" type="text" placeholder="真實姓名*" required class="px-3 py-2 rounded-lg border border-hairline bg-white" />
+          <input id="newUserDept" type="text" placeholder="所屬系所／單位" class="px-3 py-2 rounded-lg border border-hairline bg-white" />
+          <input id="newUserEmail" type="email" placeholder="聯絡信箱（選填）" class="px-3 py-2 rounded-lg border border-hairline bg-white" />
+          <button type="submit" class="px-4 py-2 rounded-lg bg-espresso text-white font-semibold hover:bg-antiqueGoldDark transition">
+            + 建立帳號（預設密碼 123456）
           </button>
-          <span id="pageIndicator" class="font-mono px-2">1 / 1</span>
-          <button id="nextPageBtn" onclick="changeAdminPage(1)" class="px-3 py-1.5 rounded-lg border border-hairline bg-white hover:bg-estateIvory disabled:opacity-40">
-            下一頁
-          </button>
+        </form>
+      </section>
+
+      <!-- 全校師生帳號總表 -->
+      <section class="bg-white border border-hairline rounded-2xl p-6">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+          <div>
+            <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">DIRECTORY</span>
+            <h2 class="font-serif text-xl font-bold mt-0.5">全校師生與管理者帳號名冊</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="userRoleFilter" onchange="renderUsersTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white">
+              <option value="ALL">全部身分權限</option>
+              <option value="student">在校學生</option>
+              <option value="teacher">授課教師</option>
+              <option value="admin">課程管理者</option>
+            </select>
+            <input id="userSearchInput" oninput="renderUsersTable()" type="text" placeholder="搜尋學號、姓名或系所..." class="px-3 py-2 rounded-lg border border-hairline text-xs w-56" />
+          </div>
         </div>
-      </div>
-    </section>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-champagneCream text-taupeMuted border-b border-hairline">
+                <th class="p-3 whitespace-nowrap">身分權限</th>
+                <th class="p-3 whitespace-nowrap">帳號（學號／職編）</th>
+                <th class="p-3 whitespace-nowrap">姓名</th>
+                <th class="p-3">系所／單位</th>
+                <th class="p-3">聯絡信箱</th>
+                <th class="p-3 whitespace-nowrap">帳號狀態</th>
+                <th class="p-3 text-right whitespace-nowrap">管理操作</th>
+              </tr>
+            </thead>
+            <tbody id="adminUsersTbody" class="divide-y divide-hairline"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </main>
+
+  <!-- 編輯師生帳號彈窗 Modal -->
+  <div id="userEditModal" class="fixed inset-0 z-50 hidden bg-espresso/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-hairline rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-champagneCream border-b border-hairline flex items-center justify-between">
+        <h3 class="font-serif text-base font-bold">編輯師生帳號與權限</h3>
+        <button type="button" onclick="closeUserModal()" class="p-1 rounded-lg hover:bg-black/5 text-taupeMuted">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-3 text-xs">
+        <div>
+          <label class="block text-taupeMuted mb-1">帳號（不可變更）</label>
+          <input id="editUserAccount" type="text" disabled class="w-full px-3 py-2 rounded-lg bg-estateIvory border border-hairline font-mono text-taupeMuted" />
+        </div>
+        <div>
+          <label class="block text-taupeMuted mb-1">身分權限角色</label>
+          <select id="editUserRole" class="w-full px-3 py-2 rounded-lg border border-hairline bg-white">
+            <option value="student">在校學生 (student)</option>
+            <option value="teacher">授課教師 (teacher)</option>
+            <option value="admin">課程管理者 (admin)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-taupeMuted mb-1">姓名</label>
+          <input id="editUserName" type="text" class="w-full px-3 py-2 rounded-lg border border-hairline" />
+        </div>
+        <div>
+          <label class="block text-taupeMuted mb-1">系所／單位</label>
+          <input id="editUserDept" type="text" class="w-full px-3 py-2 rounded-lg border border-hairline" />
+        </div>
+        <div>
+          <label class="block text-taupeMuted mb-1">聯絡信箱</label>
+          <input id="editUserEmail" type="email" class="w-full px-3 py-2 rounded-lg border border-hairline" />
+        </div>
+        <div>
+          <label class="block text-taupeMuted mb-1">重設登入密碼（留空則維持原密碼）</label>
+          <input id="editUserPassword" type="text" placeholder="輸入新密碼..." class="w-full px-3 py-2 rounded-lg border border-hairline font-mono" />
+        </div>
+      </div>
+      <div class="px-6 py-3 bg-champagneCream/70 border-t border-hairline flex justify-end gap-2">
+        <button type="button" onclick="closeUserModal()" class="px-4 py-1.5 rounded-lg border border-hairline bg-white text-xs">取消</button>
+        <button type="button" onclick="saveUserChanges()" class="px-4 py-1.5 rounded-lg bg-botanicalSage text-white text-xs font-semibold">儲存變更</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 教學計畫與計分比例編輯彈窗 Modal -->
   <div id="syllabusModal" class="fixed inset-0 z-50 hidden bg-espresso/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white border border-hairline rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-      <!-- Modal 頂部標題 -->
       <div class="px-6 py-4 bg-champagneCream border-b border-hairline flex items-center justify-between">
         <div>
           <span id="modalCourseMeta" class="font-mono text-[11px] text-antiqueGoldDark"></span>
@@ -186,9 +330,7 @@
         </button>
       </div>
 
-      <!-- Modal 內容捲動區 -->
       <div class="p-6 overflow-y-auto space-y-6 text-xs">
-        <!-- 區塊一：教師計分方式與配分比例（圓餅圖資料來源） -->
         <div class="p-4 rounded-xl bg-estateIvory border border-hairline space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -211,7 +353,6 @@
           <div id="gradingRowsContainer" class="space-y-2"></div>
         </div>
 
-        <!-- 區塊二：課程目標與教科書 -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="p-4 rounded-xl bg-estateIvory border border-hairline space-y-2">
             <label class="block font-serif font-bold text-sm">2. 課程目標（每行一項）</label>
@@ -223,7 +364,6 @@
           </div>
         </div>
 
-        <!-- 區塊三：逐週教學進度表 -->
         <div class="p-4 rounded-xl bg-estateIvory border border-hairline space-y-3">
           <div class="flex items-center justify-between">
             <div>
@@ -243,7 +383,6 @@
         </div>
       </div>
 
-      <!-- Modal 底部按鈕 -->
       <div class="px-6 py-3.5 bg-champagneCream/70 border-t border-hairline flex items-center justify-end gap-3">
         <button type="button" onclick="closeSyllabusModal()" class="px-4 py-2 rounded-lg border border-hairline bg-white text-xs font-medium hover:bg-estateIvory">
           取消
@@ -257,8 +396,27 @@
 
   <script>
     let allCourses = [];
+    let allUsers = [];
     let editingCourseId = null;
     let currentAdminPage = 1;
+
+    function switchAdminTab(tab) {
+      const isCourses = tab === 'courses';
+      document.getElementById('panelCourses').classList.toggle('hidden', !isCourses);
+      document.getElementById('panelUsers').classList.toggle('hidden', isCourses);
+
+      const btnC = document.getElementById('tabBtnCourses');
+      const btnU = document.getElementById('tabBtnUsers');
+      btnC.className = `px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+        isCourses ? 'bg-espresso text-white' : 'text-taupeMuted hover:text-espresso'
+      }`;
+      btnU.className = `px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+        !isCourses ? 'bg-espresso text-white' : 'text-taupeMuted hover:text-espresso'
+      }`;
+
+      if (!isCourses) loadUsers();
+      lucide.createIcons();
+    }
 
     function checkAuth() {
       const isAuthed = sessionStorage.getItem('ntunhs_admin_authed') === '1';
@@ -277,16 +435,17 @@
           }
         } catch (e) {}
         loadCourses();
+        loadUsers();
       }
       lucide.createIcons();
     }
 
     function handleAdminLogin(e) {
       e.preventDefault();
-      const acc = document.getElementById('adminAccount').value.trim() || 'admin@ntunhs.edu.tw';
+      const acc = document.getElementById('adminAccount').value.trim() || 'admin01';
       sessionStorage.setItem('ntunhs_admin_authed', '1');
       sessionStorage.setItem('ntunhs_admin_user', JSON.stringify({
-        name: '教務處課務管理員',
+        name: '王教務管理員',
         accountId: acc,
         department: '教務處課務組'
       }));
@@ -299,6 +458,153 @@
       window.location.href = '/';
     }
 
+    // ==================== 帳號管理模組 ====================
+    async function loadUsers() {
+      const res = await fetch('/api/users');
+      if (!res.ok) return;
+      allUsers = await res.json();
+
+      document.getElementById('statStudentCount').textContent = allUsers.filter(u => u.role === 'student').length;
+      document.getElementById('statTeacherCount').textContent = allUsers.filter(u => u.role === 'teacher').length;
+      document.getElementById('statAdminCount').textContent = allUsers.filter(u => u.role === 'admin').length;
+
+      renderUsersTable();
+    }
+
+    function renderUsersTable() {
+      const roleFilter = document.getElementById('userRoleFilter').value;
+      const kw = document.getElementById('userSearchInput').value.trim().toLowerCase();
+
+      const filtered = allUsers.filter(u => {
+        const matchRole = roleFilter === 'ALL' || u.role === roleFilter;
+        const matchKw = !kw || `${u.accountId} ${u.name} ${u.department} ${u.backupEmail}`.toLowerCase().includes(kw);
+        return matchRole && matchKw;
+      });
+
+      const roleBadgeMap = {
+        admin: `<span class="inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full bg-antiqueGold/20 text-antiqueGoldDark font-semibold">課程管理者</span>`,
+        teacher: `<span class="inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full bg-botanicalSage/15 text-botanicalSage font-semibold">授課教師</span>`,
+        student: `<span class="inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full bg-champagneCream text-espresso font-medium">在校學生</span>`
+      };
+
+      const tbody = document.getElementById('adminUsersTbody');
+      tbody.innerHTML = filtered.slice(0, 300).map(u => {
+        const statusBadge = u.isActive
+          ? `<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full bg-botanicalSage/15 text-botanicalSage">啟用中</span>`
+          : `<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full bg-burgundyAlert/15 text-burgundyAlert">已停權</span>`;
+
+        return `
+          <tr class="hover:bg-estateIvory/80 ${u.isActive ? '' : 'opacity-60'}">
+            <td class="p-3 whitespace-nowrap">${roleBadgeMap[u.role] || u.role}</td>
+            <td class="p-3 font-mono font-semibold whitespace-nowrap">${escapeHtml(u.accountId)}</td>
+            <td class="p-3 font-semibold whitespace-nowrap">${escapeHtml(u.name)}</td>
+            <td class="p-3">${escapeHtml(u.department)}</td>
+            <td class="p-3 font-mono text-taupeMuted">${escapeHtml(u.backupEmail)}</td>
+            <td class="p-3 whitespace-nowrap">${statusBadge}</td>
+            <td class="p-3 text-right whitespace-nowrap space-x-1.5">
+              <button onclick="openUserModal('${escapeHtml(u.accountId)}')" class="px-2.5 py-1 rounded border border-antiqueGold text-antiqueGoldDark hover:bg-antiqueGold hover:text-white transition">
+                編輯／重設密碼
+              </button>
+              <button onclick="toggleUserActive('${escapeHtml(u.accountId)}', ${!u.isActive})" class="px-2.5 py-1 rounded border border-hairline hover:bg-champagneCream transition">
+                ${u.isActive ? '停權' : '啟用'}
+              </button>
+              ${u.accountId !== 'admin01' ? `
+                <button onclick="deleteUser('${escapeHtml(u.accountId)}', '${escapeHtml(u.name)}')" class="px-2.5 py-1 rounded border border-burgundyAlert/40 text-burgundyAlert hover:bg-burgundyAlert hover:text-white transition">
+                  刪除
+                </button>
+              ` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="7" class="p-8 text-center text-taupeMuted">沒有符合條件的使用者帳號</td></tr>`;
+    }
+
+    async function handleCreateUser(e) {
+      e.preventDefault();
+      const payload = {
+        role: document.getElementById('newUserRole').value,
+        accountId: document.getElementById('newUserAccount').value.trim(),
+        name: document.getElementById('newUserName').value.trim(),
+        department: document.getElementById('newUserDept').value.trim(),
+        backupEmail: document.getElementById('newUserEmail').value.trim()
+      };
+      const res = await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || '建立帳號失敗');
+
+      document.getElementById('newUserAccount').value = '';
+      document.getElementById('newUserName').value = '';
+      document.getElementById('newUserDept').value = '';
+      document.getElementById('newUserEmail').value = '';
+      await loadUsers();
+      alert(`已成功建立帳號「${payload.name}（${payload.accountId}）」，預設密碼為 123456`);
+    }
+
+    function openUserModal(accountId) {
+      const u = allUsers.find(item => item.accountId === accountId);
+      if (!u) return;
+      document.getElementById('editUserAccount').value = u.accountId;
+      document.getElementById('editUserRole').value = u.role;
+      document.getElementById('editUserName').value = u.name;
+      document.getElementById('editUserDept').value = u.department;
+      document.getElementById('editUserEmail').value = u.backupEmail;
+      document.getElementById('editUserPassword').value = '';
+      document.getElementById('userEditModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeUserModal() {
+      document.getElementById('userEditModal').classList.add('hidden');
+    }
+
+    async function saveUserChanges() {
+      const accountId = document.getElementById('editUserAccount').value;
+      const payload = {
+        role: document.getElementById('editUserRole').value,
+        name: document.getElementById('editUserName').value.trim(),
+        department: document.getElementById('editUserDept').value.trim(),
+        backupEmail: document.getElementById('editUserEmail').value.trim(),
+        password: document.getElementById('editUserPassword').value.trim()
+      };
+      const res = await fetch(`/api/users/${encodeURIComponent(accountId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) return alert('更新失敗');
+      closeUserModal();
+      await loadUsers();
+    }
+
+    async function toggleUserActive(accountId, nextActive) {
+      const res = await fetch(`/api/users/${encodeURIComponent(accountId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: nextActive })
+      });
+      if (res.ok) await loadUsers();
+    }
+
+    async function deleteUser(accountId, name) {
+      if (!confirm(`確定要永久刪除帳號「${name}（${accountId}）」嗎？`)) return;
+      const res = await fetch(`/api/users/${encodeURIComponent(accountId)}`, { method: 'DELETE' });
+      if (res.ok) await loadUsers();
+    }
+
+    async function syncTeachersFromCourses() {
+      const res = await fetch('/api/users/sync-teachers', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        await loadUsers();
+        alert(`同步完成！已從開課課表自動新增 ${data.added} 位授課教師帳號（預設密碼皆為 123456）。`);
+      }
+    }
+
+    // ==================== 課程與大綱管理模組 ====================
     async function loadCourses() {
       const res = await fetch('/api/courses?semester=ALL');
       allCourses = await res.json();
@@ -310,14 +616,12 @@
       document.getElementById('statTotalDepts').textContent = depts.length;
       document.getElementById('statTotalSems').textContent = sems.length;
 
-      // 填充學期下拉選單
       const semSelect = document.getElementById('adminSemesterFilter');
       const currentSem = semSelect.value;
       semSelect.innerHTML = `<option value="ALL">全部學期 (${sems.length})</option>` +
         sems.map(s => `<option value="${s}">${s} 學期</option>`).join('');
       if (sems.includes(currentSem)) semSelect.value = currentSem;
 
-      // 填充系所下拉選單
       const deptSelect = document.getElementById('adminDeptFilter');
       const currentDept = deptSelect.value;
       deptSelect.innerHTML = `<option value="ALL">全部系所與學制 (${depts.length})</option>` +
@@ -394,7 +698,6 @@
       }).join('') || `<tr><td colspan="7" class="p-8 text-center text-taupeMuted">目前沒有符合條件的課程資料</td></tr>`;
     }
 
-    // --- 教學計畫與計分比例編輯 Modal 控制 ---
     function openSyllabusModal(courseId) {
       const course = allCourses.find(c => c.id === courseId);
       if (!course) return;
@@ -406,7 +709,6 @@
       document.getElementById('modalObjectives').value = (course.objectives || []).join('\n');
       document.getElementById('modalTextbooks').value = (course.textbooks || []).join('\n');
 
-      // 載入計分項目
       const gContainer = document.getElementById('gradingRowsContainer');
       gContainer.innerHTML = '';
       const gradingList = (course.grading && course.grading.length)
@@ -419,7 +721,6 @@
       gradingList.forEach(g => addGradingRow(g.item, g.percentage, g.note));
       recalcGradingSum();
 
-      // 載入逐週進度表
       const wContainer = document.getElementById('weeklyPlanRowsContainer');
       wContainer.innerHTML = '';
       const weeklyList = (course.weeklyPlan && course.weeklyPlan.length) ? course.weeklyPlan : [];
