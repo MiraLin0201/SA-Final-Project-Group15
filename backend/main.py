@@ -196,6 +196,27 @@ def serialize_review(rev) -> dict:
     }
 
 
+def get_default_grading(course_type: str, title: str) -> list:
+    t = f"{course_type} {title}"
+    if any(k in t for k in ["實習", "實驗", "實作", "專題", "臨床"]):
+        return [
+            {"item": "實作／臨床表現", "percentage": 40, "note": "依實務操作與出席狀況評量（系統參考範本）"},
+            {"item": "期中報告／測驗", "percentage": 25, "note": "階段性成果檢核（系統參考範本）"},
+            {"item": "期末專案／總結評量", "percentage": 35, "note": "期末綜合報告或技能考核（系統參考範本）"}
+        ]
+    if "通識" in t:
+        return [
+            {"item": "課堂參與與出席", "percentage": 30, "note": "含討論發言與隨堂回饋（系統參考範本）"},
+            {"item": "期中作業／心得", "percentage": 30, "note": "指定閱讀或主題報告（系統參考範本）"},
+            {"item": "期末分組報告", "percentage": 40, "note": "期末口頭或書面專題（系統參考範本）"}
+        ]
+    return [
+        {"item": "平時成績與出席", "percentage": 20, "note": "課堂參與、小考與作業（系統參考範本）"},
+        {"item": "期中評量", "percentage": 35, "note": "期中筆試或專題報告（系統參考範本）"},
+        {"item": "期末評量", "percentage": 45, "note": "期末考或總結性報告（系統參考範本）"}
+    ]
+
+
 @app.route("/api/courses", methods=["GET"])
 def get_courses():
     semester = request.args.get("semester")
@@ -223,8 +244,14 @@ def get_courses():
         syllabus_data = json.loads(item.pop("syllabus_json") or "{}")
         grading_data = json.loads(item.pop("grading_json") or "[]")
 
+        is_default_grading = False
+        if not grading_data:
+            grading_data = get_default_grading(item.get("type", ""), item.get("title", ""))
+            is_default_grading = True
+
         item["image"] = "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=900&q=80"
         item["isDemoSyllabus"] = False
+        item["isDefaultGrading"] = is_default_grading
         item["objectives"] = syllabus_data.get("objectives", [])
         item["textbooks"] = syllabus_data.get("textbooks", [])
         item["weeklyPlan"] = syllabus_data.get("weeklyPlan", [])
