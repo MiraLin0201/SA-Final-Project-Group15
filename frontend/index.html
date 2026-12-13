@@ -1183,7 +1183,7 @@
       }
     }
 
-    function submitLogin(e) {
+        function submitLogin(e) {
       e.preventDefault();
       const acc = document.getElementById('loginAccountInput').value.trim();
       const pwd = document.getElementById('loginPasswordInput').value;
@@ -1202,12 +1202,30 @@
         return;
       }
 
+      // 系統管理者身分分流：直接進入獨立的教務處管理後台（/admin）
+      if (found.role === 'admin') {
+        sessionStorage.setItem('ntunhs_admin_authed', '1');
+        sessionStorage.setItem('ntunhs_admin_user', JSON.stringify({
+          name: found.name,
+          accountId: found.accountId,
+          department: found.department
+        }));
+        closeModal('loginModal');
+        showToast(`驗證通過，正在前往教務處課務管理後台...`, 'success');
+        setTimeout(() => {
+          window.location.href = '/admin';
+        }, 400);
+        return;
+      }
+
+      // 學生與教師則進入前台選課／授課工作區
       state.currentUser = { ...found };
       state.lastActivity = Date.now();
       closeModal('loginModal');
       updateAllUI();
       showToast(`歡迎登入，${found.name}（${found.role.toUpperCase()}）`, 'success');
     }
+
 
     function saveProfileChanges(e) {
       e.preventDefault();

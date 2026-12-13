@@ -139,7 +139,7 @@
               <th class="p-3">課程名稱</th>
               <th class="p-3">開課系所與學制</th>
               <th class="p-3">授課教師</th>
-              <th class="p-3">學分</th>
+              <th class="p-3">計分狀態</th>
               <th class="p-3 text-right">操作</th>
             </tr>
           </thead>
@@ -149,27 +149,130 @@
     </section>
   </main>
 
+  <!-- 教學計畫與計分比例編輯彈窗 Modal -->
+  <div id="syllabusModal" class="fixed inset-0 z-50 hidden bg-espresso/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white border border-hairline rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- Modal 頂部標題 -->
+      <div class="px-6 py-4 bg-champagneCream border-b border-hairline flex items-center justify-between">
+        <div>
+          <span id="modalCourseMeta" class="font-mono text-[11px] text-antiqueGoldDark"></span>
+          <h3 id="modalCourseTitle" class="font-serif text-lg font-bold">編輯教學計畫與計分方式</h3>
+        </div>
+        <button type="button" onclick="closeSyllabusModal()" class="p-1.5 rounded-lg hover:bg-black/5 text-taupeMuted">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal 內容捲動區 -->
+      <div class="p-6 overflow-y-auto space-y-6 text-xs">
+        <!-- 區塊一：教師計分方式與配分比例（圓餅圖資料來源） -->
+        <div class="p-4 rounded-xl bg-estateIvory border border-hairline space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="font-serif font-bold text-sm text-espresso">1. 教師計分方式與配分比例（學生端圓餅圖）</h4>
+              <p class="text-[11px] text-taupeMuted">所有評分項目百分比總和必須恰好為 100%。</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="gradingSumBadge" class="px-2.5 py-1 rounded-full font-mono font-semibold text-xs bg-botanicalSage/15 text-botanicalSage">
+                合計：100%
+              </span>
+              <button type="button" onclick="applyStandardGradingTemplate()" class="px-2.5 py-1 rounded-lg border border-antiqueGold text-antiqueGoldDark hover:bg-antiqueGold hover:text-white transition">
+                套用標準範本
+              </button>
+              <button type="button" onclick="addGradingRow()" class="px-2.5 py-1 rounded-lg bg-espresso text-white hover:bg-antiqueGoldDark transition">
+                + 新增項目
+              </button>
+            </div>
+          </div>
+
+          <div id="gradingRowsContainer" class="space-y-2"></div>
+        </div>
+
+        <!-- 區塊二：課程目標與教科書 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl bg-estateIvory border border-hairline space-y-2">
+            <label class="block font-serif font-bold text-sm">2. 課程目標（每行一項）</label>
+            <textarea id="modalObjectives" rows="4" placeholder="例如：&#10;1. 理解系統分析與設計核心概念&#10;2. 具備實作資訊系統雛型之能力" class="w-full p-2.5 rounded-lg bg-white border border-hairline leading-relaxed focus:outline-none focus:border-antiqueGold"></textarea>
+          </div>
+          <div class="p-4 rounded-xl bg-estateIvory border border-hairline space-y-2">
+            <label class="block font-serif font-bold text-sm">3. 教科書與參考資料（每行一筆）</label>
+            <textarea id="modalTextbooks" rows="4" placeholder="例如：&#10;系統分析與設計（第12版），Tilley 著&#10;教師自編講義與雲端教材" class="w-full p-2.5 rounded-lg bg-white border border-hairline leading-relaxed focus:outline-none focus:border-antiqueGold"></textarea>
+          </div>
+        </div>
+
+        <!-- 區塊三：逐週教學進度表 -->
+        <div class="p-4 rounded-xl bg-estateIvory border border-hairline space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h4 class="font-serif font-bold text-sm">4. 逐週教學進度表</h4>
+              <p class="text-[11px] text-taupeMuted">設定各週次主題與教學方式（課堂講授、分組討論、實作演練等）。</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="applySampleWeeklyPlan()" class="px-2.5 py-1 rounded-lg border border-antiqueGold text-antiqueGoldDark hover:bg-antiqueGold hover:text-white transition">
+                帶入 18 週進度範本
+              </button>
+              <button type="button" onclick="addWeeklyPlanRow()" class="px-2.5 py-1 rounded-lg bg-espresso text-white hover:bg-antiqueGoldDark transition">
+                + 新增週次
+              </button>
+            </div>
+          </div>
+          <div id="weeklyPlanRowsContainer" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- Modal 底部按鈕 -->
+      <div class="px-6 py-3.5 bg-champagneCream/70 border-t border-hairline flex items-center justify-end gap-3">
+        <button type="button" onclick="closeSyllabusModal()" class="px-4 py-2 rounded-lg border border-hairline bg-white text-xs font-medium hover:bg-estateIvory">
+          取消
+        </button>
+        <button id="saveSyllabusBtn" type="button" onclick="saveCourseSyllabusAndGrading()" class="px-5 py-2 rounded-lg bg-botanicalSage text-white text-xs font-semibold hover:opacity-90 transition">
+          儲存並同步至學生端
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let allCourses = [];
+    let editingCourseId = null;
 
     function checkAuth() {
       const isAuthed = sessionStorage.getItem('ntunhs_admin_authed') === '1';
       document.getElementById('loginGate').classList.toggle('hidden', isAuthed);
       document.getElementById('adminWorkspace').classList.toggle('hidden', !isAuthed);
       document.getElementById('logoutBtn').classList.toggle('hidden', !isAuthed);
-      if (isAuthed) loadCourses();
+
+      if (isAuthed) {
+        try {
+          const adminInfo = JSON.parse(sessionStorage.getItem('ntunhs_admin_user') || 'null');
+          if (adminInfo && adminInfo.name) {
+            const titleEl = document.querySelector('header h1');
+            if (titleEl) {
+              titleEl.innerHTML = `教務處課務管理後台 <span class="text-xs font-sans font-normal text-antiqueGold ml-2">（${adminInfo.name} · ${adminInfo.accountId}）</span>`;
+            }
+          }
+        } catch (e) {}
+        loadCourses();
+      }
       lucide.createIcons();
     }
 
     function handleAdminLogin(e) {
       e.preventDefault();
+      const acc = document.getElementById('adminAccount').value.trim() || 'admin@ntunhs.edu.tw';
       sessionStorage.setItem('ntunhs_admin_authed', '1');
+      sessionStorage.setItem('ntunhs_admin_user', JSON.stringify({
+        name: '教務處課務管理員',
+        accountId: acc,
+        department: '教務處課務組'
+      }));
       checkAuth();
     }
 
     function logoutAdmin() {
       sessionStorage.removeItem('ntunhs_admin_authed');
-      checkAuth();
+      sessionStorage.removeItem('ntunhs_admin_user');
+      window.location.href = '/';
     }
 
     async function loadCourses() {
@@ -202,21 +305,203 @@
       });
 
       const tbody = document.getElementById('adminCourseTbody');
-      tbody.innerHTML = filtered.slice(0, 150).map(c => `
-        <tr class="hover:bg-estateIvory/80">
-          <td class="p-3 font-mono">${c.semester}</td>
-          <td class="p-3 font-mono text-taupeMuted">${c.code}</td>
-          <td class="p-3 font-semibold">${c.title}</td>
-          <td class="p-3">${c.department}</td>
-          <td class="p-3">${c.instructor}</td>
-          <td class="p-3 font-mono">${c.credits}</td>
-          <td class="p-3 text-right">
-            <button onclick="deleteCourse('${c.id}', '${c.title.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded border border-burgundyAlert/40 text-burgundyAlert hover:bg-burgundyAlert hover:text-white transition">
-              刪除
-            </button>
-          </td>
-        </tr>
-      `).join('') || `<tr><td colspan="7" class="p-8 text-center text-taupeMuted">目前沒有符合條件的課程資料</td></tr>`;
+      tbody.innerHTML = filtered.slice(0, 150).map(c => {
+        const hasCustomGrading = !c.isDefaultGrading && Array.isArray(c.grading) && c.grading.length > 0;
+        const statusBadge = hasCustomGrading
+          ? `<span class="px-2 py-0.5 rounded-full bg-botanicalSage/15 text-botanicalSage font-medium">已自訂計分</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-champagneCream text-taupeMuted">系統參考範本</span>`;
+
+        return `
+          <tr class="hover:bg-estateIvory/80">
+            <td class="p-3 font-mono">${c.semester}</td>
+            <td class="p-3 font-mono text-taupeMuted">${c.code}</td>
+            <td class="p-3 font-semibold">${c.title}</td>
+            <td class="p-3">${c.department}</td>
+            <td class="p-3">${c.instructor}</td>
+            <td class="p-3">${statusBadge}</td>
+            <td class="p-3 text-right whitespace-nowrap space-x-1.5">
+              <button onclick="openSyllabusModal('${c.id}')" class="px-2.5 py-1 rounded border border-antiqueGold text-antiqueGoldDark hover:bg-antiqueGold hover:text-white transition">
+                編輯大綱與計分
+              </button>
+              <button onclick="deleteCourse('${c.id}', '${c.title.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded border border-burgundyAlert/40 text-burgundyAlert hover:bg-burgundyAlert hover:text-white transition">
+                刪除
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="7" class="p-8 text-center text-taupeMuted">目前沒有符合條件的課程資料</td></tr>`;
+    }
+
+    // --- 教學計畫與計分比例編輯 Modal 控制 ---
+    function openSyllabusModal(courseId) {
+      const course = allCourses.find(c => c.id === courseId);
+      if (!course) return;
+      editingCourseId = courseId;
+
+      document.getElementById('modalCourseMeta').textContent = `${course.semester} ｜ ${course.code} ｜ ${course.department} ｜ ${course.instructor}`;
+      document.getElementById('modalCourseTitle').textContent = `${course.title} — 教學計畫與計分比例設定`;
+
+      document.getElementById('modalObjectives').value = (course.objectives || []).join('\n');
+      document.getElementById('modalTextbooks').value = (course.textbooks || []).join('\n');
+
+      // 載入計分項目
+      const gContainer = document.getElementById('gradingRowsContainer');
+      gContainer.innerHTML = '';
+      const gradingList = (course.grading && course.grading.length)
+        ? course.grading
+        : [
+            { item: '平時成績與出席', percentage: 20, note: '課堂參與及作業' },
+            { item: '期中評量', percentage: 35, note: '期中筆試或報告' },
+            { item: '期末評量', percentage: 45, note: '期末專案或測驗' }
+          ];
+      gradingList.forEach(g => addGradingRow(g.item, g.percentage, g.note));
+      recalcGradingSum();
+
+      // 載入逐週進度表
+      const wContainer = document.getElementById('weeklyPlanRowsContainer');
+      wContainer.innerHTML = '';
+      const weeklyList = (course.weeklyPlan && course.weeklyPlan.length) ? course.weeklyPlan : [];
+      if (weeklyList.length) {
+        weeklyList.forEach(w => addWeeklyPlanRow(w.week, w.topic, w.method));
+      } else {
+        addWeeklyPlanRow('第 1 週', '課程簡介與評量說明', '課堂講授');
+      }
+
+      document.getElementById('syllabusModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeSyllabusModal() {
+      editingCourseId = null;
+      document.getElementById('syllabusModal').classList.add('hidden');
+    }
+
+    function addGradingRow(item = '', percentage = 0, note = '') {
+      const container = document.getElementById('gradingRowsContainer');
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-12 gap-2 items-center grading-item-row';
+      row.innerHTML = `
+        <input type="text" placeholder="評分項目（如：期中報告）" value="${escapeHtml(item)}" class="col-span-4 px-2.5 py-1.5 rounded-lg bg-white border border-hairline g-item" />
+        <div class="col-span-2 flex items-center gap-1">
+          <input type="number" min="0" max="100" step="1" value="${percentage}" oninput="recalcGradingSum()" class="w-full px-2 py-1.5 rounded-lg bg-white border border-hairline font-mono text-right g-pct" />
+          <span class="text-taupeMuted">%</span>
+        </div>
+        <input type="text" placeholder="評量方式補充說明" value="${escapeHtml(note)}" class="col-span-5 px-2.5 py-1.5 rounded-lg bg-white border border-hairline g-note" />
+        <button type="button" onclick="this.parentElement.remove(); recalcGradingSum();" class="col-span-1 text-center text-burgundyAlert hover:underline">移除</button>
+      `;
+      container.appendChild(row);
+      recalcGradingSum();
+    }
+
+    function recalcGradingSum() {
+      const pctInputs = document.querySelectorAll('#gradingRowsContainer .g-pct');
+      let sum = 0;
+      pctInputs.forEach(inp => { sum += Number(inp.value || 0); });
+      const badge = document.getElementById('gradingSumBadge');
+      const isOk = Math.abs(sum - 100) < 0.001;
+      badge.textContent = `合計：${sum}% ${isOk ? '（符合 100%）' : '（須等於 100%）'}`;
+      badge.className = `px-2.5 py-1 rounded-full font-mono font-semibold text-xs ${
+        isOk ? 'bg-botanicalSage/15 text-botanicalSage' : 'bg-burgundyAlert/15 text-burgundyAlert'
+      }`;
+      return sum;
+    }
+
+    function applyStandardGradingTemplate() {
+      const gContainer = document.getElementById('gradingRowsContainer');
+      gContainer.innerHTML = '';
+      addGradingRow('平時出席與課堂參與', 20, '含隨堂討論與小考');
+      addGradingRow('期中評量／專題報告', 35, '期中檢核與口頭報告');
+      addGradingRow('期末總結評量／專案', 45, '期末測驗或完整系統展示');
+    }
+
+    function addWeeklyPlanRow(week = '', topic = '', method = '課堂講授') {
+      const container = document.getElementById('weeklyPlanRowsContainer');
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-12 gap-2 items-center weekly-plan-row';
+      row.innerHTML = `
+        <input type="text" placeholder="第 X 週" value="${escapeHtml(week)}" class="col-span-2 px-2.5 py-1.5 rounded-lg bg-white border border-hairline font-mono w-week" />
+        <input type="text" placeholder="本週教學主題與進度內容" value="${escapeHtml(topic)}" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-white border border-hairline w-topic" />
+        <input type="text" placeholder="教學方式" value="${escapeHtml(method)}" class="col-span-3 px-2.5 py-1.5 rounded-lg bg-white border border-hairline w-method" />
+        <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-center text-burgundyAlert hover:underline">移除</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function applySampleWeeklyPlan() {
+      const wContainer = document.getElementById('weeklyPlanRowsContainer');
+      wContainer.innerHTML = '';
+      const samples = [
+        ['第 1-2 週', '課程導論、學習目標與評量規範說明', '課堂講授'],
+        ['第 3-5 週', '核心理論架構與實務案例解析', '講授與小組討論'],
+        ['第 6-8 週', '專題需求分析與期中提案籌備', '實作演練'],
+        ['第 9 週', '期中評量／階段性成果發表', '期中報告／測驗'],
+        ['第 10-14 週', '進階議題探討與系統實務整合', '專題指導'],
+        ['第 15-17 週', '期末專題測試、修正與成果彙整', '分組實作'],
+        ['第 18 週', '期末總結報告與課程回饋', '期末發表／評量']
+      ];
+      samples.forEach(([w, t, m]) => addWeeklyPlanRow(w, t, m));
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    async function saveCourseSyllabusAndGrading() {
+      if (!editingCourseId) return;
+
+      const grading = [];
+      document.querySelectorAll('#gradingRowsContainer .grading-item-row').forEach(row => {
+        const item = row.querySelector('.g-item').value.trim();
+        const percentage = Number(row.querySelector('.g-pct').value || 0);
+        const note = row.querySelector('.g-note').value.trim();
+        if (item) grading.push({ item, percentage, note });
+      });
+
+      const totalPct = grading.reduce((s, g) => s + g.percentage, 0);
+      if (grading.length > 0 && Math.abs(totalPct - 100) >= 0.001) {
+        alert(`計分方式百分比合計目前為 ${totalPct}%，請調整為 100% 後再儲存！`);
+        return;
+      }
+
+      const objectives = document.getElementById('modalObjectives').value
+        .split('\n').map(s => s.trim()).filter(Boolean);
+      const textbooks = document.getElementById('modalTextbooks').value
+        .split('\n').map(s => s.trim()).filter(Boolean);
+
+      const weeklyPlan = [];
+      document.querySelectorAll('#weeklyPlanRowsContainer .weekly-plan-row').forEach(row => {
+        const week = row.querySelector('.w-week').value.trim();
+        const topic = row.querySelector('.w-topic').value.trim();
+        const method = row.querySelector('.w-method').value.trim();
+        if (week || topic) weeklyPlan.push({ week, topic, method });
+      });
+
+      const saveBtn = document.getElementById('saveSyllabusBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = '儲存中...';
+
+      try {
+        const res = await fetch(`/api/courses/${encodeURIComponent(editingCourseId)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ objectives, textbooks, weeklyPlan, grading })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '儲存失敗');
+
+        closeSyllabusModal();
+        await loadCourses();
+        alert('已成功儲存教學計畫與計分比例，學生端圓餅圖已同步更新！');
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '儲存並同步至學生端';
+      }
     }
 
     async function uploadBatchExcel() {
