@@ -123,10 +123,13 @@
           <h2 class="font-serif text-xl font-bold mt-0.5">全校課程資料庫總表</h2>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <select id="adminDeptFilter" onchange="renderAdminTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white">
+          <select id="adminSemesterFilter" onchange="resetAndRenderTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white font-mono">
+            <option value="ALL">全部學期</option>
+          </select>
+          <select id="adminDeptFilter" onchange="resetAndRenderTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white">
             <option value="ALL">全部系所與學制</option>
           </select>
-          <input id="adminSearchInput" oninput="renderAdminTable()" type="text" placeholder="搜尋課名、代碼或教師..." class="px-3 py-2 rounded-lg border border-hairline text-xs w-56" />
+          <input id="adminSearchInput" oninput="resetAndRenderTable()" type="text" placeholder="搜尋課名、代碼或教師..." class="px-3 py-2 rounded-lg border border-hairline text-xs w-56" />
         </div>
       </div>
 
@@ -134,17 +137,37 @@
         <table class="w-full text-left border-collapse text-xs">
           <thead>
             <tr class="bg-champagneCream text-taupeMuted border-b border-hairline">
-              <th class="p-3">學期</th>
-              <th class="p-3">科目代碼</th>
+              <th class="p-3 whitespace-nowrap">學期</th>
+              <th class="p-3 whitespace-nowrap">科目代碼</th>
               <th class="p-3">課程名稱</th>
               <th class="p-3">開課系所與學制</th>
               <th class="p-3">授課教師</th>
-              <th class="p-3">計分狀態</th>
-              <th class="p-3 text-right">操作</th>
+              <th class="p-3 whitespace-nowrap">計分狀態</th>
+              <th class="p-3 text-right whitespace-nowrap">操作</th>
             </tr>
           </thead>
           <tbody id="adminCourseTbody" class="divide-y divide-hairline"></tbody>
         </table>
+      </div>
+
+      <!-- 分頁與總筆數導覽列 -->
+      <div class="mt-4 pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3 text-xs text-taupeMuted">
+        <div id="paginationInfo">載入中...</div>
+        <div class="flex items-center gap-2">
+          <select id="adminPageSize" onchange="resetAndRenderTable()" class="px-2.5 py-1.5 rounded-lg border border-hairline bg-white text-xs">
+            <option value="100" selected>每頁 100 筆</option>
+            <option value="300">每頁 300 筆</option>
+            <option value="1000">每頁 1,000 筆</option>
+            <option value="99999">顯示全部</option>
+          </select>
+          <button id="prevPageBtn" onclick="changeAdminPage(-1)" class="px-3 py-1.5 rounded-lg border border-hairline bg-white hover:bg-estateIvory disabled:opacity-40">
+            上一頁
+          </button>
+          <span id="pageIndicator" class="font-mono px-2">1 / 1</span>
+          <button id="nextPageBtn" onclick="changeAdminPage(1)" class="px-3 py-1.5 rounded-lg border border-hairline bg-white hover:bg-estateIvory disabled:opacity-40">
+            下一頁
+          </button>
+        </div>
       </div>
     </section>
   </main>
@@ -235,6 +258,7 @@
   <script>
     let allCourses = [];
     let editingCourseId = null;
+    let currentAdminPage = 1;
 
     function checkAuth() {
       const isAuthed = sessionStorage.getItem('ntunhs_admin_authed') === '1';
@@ -280,45 +304,83 @@
       allCourses = await res.json();
 
       const depts = [...new Set(allCourses.map(c => c.department))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-      const sems = [...new Set(allCourses.map(c => c.semester))];
+      const sems = [...new Set(allCourses.map(c => c.semester))].sort((a, b) => b.localeCompare(a));
 
-      document.getElementById('statTotalCourses').textContent = allCourses.length;
+      document.getElementById('statTotalCourses').textContent = allCourses.length.toLocaleString();
       document.getElementById('statTotalDepts').textContent = depts.length;
       document.getElementById('statTotalSems').textContent = sems.length;
 
+      // 填充學期下拉選單
+      const semSelect = document.getElementById('adminSemesterFilter');
+      const currentSem = semSelect.value;
+      semSelect.innerHTML = `<option value="ALL">全部學期 (${sems.length})</option>` +
+        sems.map(s => `<option value="${s}">${s} 學期</option>`).join('');
+      if (sems.includes(currentSem)) semSelect.value = currentSem;
+
+      // 填充系所下拉選單
       const deptSelect = document.getElementById('adminDeptFilter');
-      const currentVal = deptSelect.value;
+      const currentDept = deptSelect.value;
       deptSelect.innerHTML = `<option value="ALL">全部系所與學制 (${depts.length})</option>` +
         depts.map(d => `<option value="${d}">${d}</option>`).join('');
-      if (depts.includes(currentVal)) deptSelect.value = currentVal;
+      if (depts.includes(currentDept)) deptSelect.value = currentDept;
 
       renderAdminTable();
     }
 
+    function resetAndRenderTable() {
+      currentAdminPage = 1;
+      renderAdminTable();
+    }
+
+    function changeAdminPage(delta) {
+      currentAdminPage += delta;
+      renderAdminTable();
+    }
+
     function renderAdminTable() {
+      const sem = document.getElementById('adminSemesterFilter').value;
       const dept = document.getElementById('adminDeptFilter').value;
       const kw = document.getElementById('adminSearchInput').value.trim().toLowerCase();
+      const pageSize = Number(document.getElementById('adminPageSize').value || 100);
+
       const filtered = allCourses.filter(c => {
+        const matchSem = sem === 'ALL' || c.semester === sem;
         const matchDept = dept === 'ALL' || c.department === dept;
         const matchKw = !kw || `${c.title} ${c.code} ${c.instructor}`.toLowerCase().includes(kw);
-        return matchDept && matchKw;
+        return matchSem && matchDept && matchKw;
       });
 
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      if (currentAdminPage > totalPages) currentAdminPage = totalPages;
+      if (currentAdminPage < 1) currentAdminPage = 1;
+
+      const startIdx = (currentAdminPage - 1) * pageSize;
+      const endIdx = Math.min(startIdx + pageSize, total);
+      const pageItems = filtered.slice(startIdx, endIdx);
+
+      document.getElementById('paginationInfo').textContent = total > 0
+        ? `篩選結果共 ${total.toLocaleString()} 筆課程，目前顯示第 ${(startIdx + 1).toLocaleString()} – ${endIdx.toLocaleString()} 筆`
+        : '目前沒有符合條件的課程資料';
+      document.getElementById('pageIndicator').textContent = `${currentAdminPage} / ${totalPages}`;
+      document.getElementById('prevPageBtn').disabled = currentAdminPage <= 1;
+      document.getElementById('nextPageBtn').disabled = currentAdminPage >= totalPages;
+
       const tbody = document.getElementById('adminCourseTbody');
-      tbody.innerHTML = filtered.slice(0, 150).map(c => {
+      tbody.innerHTML = pageItems.map(c => {
         const hasCustomGrading = !c.isDefaultGrading && Array.isArray(c.grading) && c.grading.length > 0;
         const statusBadge = hasCustomGrading
-          ? `<span class="px-2 py-0.5 rounded-full bg-botanicalSage/15 text-botanicalSage font-medium">已自訂計分</span>`
-          : `<span class="px-2 py-0.5 rounded-full bg-champagneCream text-taupeMuted">系統參考範本</span>`;
+          ? `<span class="inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full bg-botanicalSage/15 text-botanicalSage font-medium">已自訂計分</span>`
+          : `<span class="inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full bg-champagneCream text-taupeMuted">系統參考範本</span>`;
 
         return `
           <tr class="hover:bg-estateIvory/80">
-            <td class="p-3 font-mono">${c.semester}</td>
-            <td class="p-3 font-mono text-taupeMuted">${c.code}</td>
+            <td class="p-3 font-mono whitespace-nowrap">${c.semester}</td>
+            <td class="p-3 font-mono text-taupeMuted whitespace-nowrap">${c.code}</td>
             <td class="p-3 font-semibold">${c.title}</td>
             <td class="p-3">${c.department}</td>
             <td class="p-3">${c.instructor}</td>
-            <td class="p-3">${statusBadge}</td>
+            <td class="p-3 whitespace-nowrap">${statusBadge}</td>
             <td class="p-3 text-right whitespace-nowrap space-x-1.5">
               <button onclick="openSyllabusModal('${c.id}')" class="px-2.5 py-1 rounded border border-antiqueGold text-antiqueGoldDark hover:bg-antiqueGold hover:text-white transition">
                 編輯大綱與計分
