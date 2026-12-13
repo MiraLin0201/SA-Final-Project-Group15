@@ -679,6 +679,18 @@
         </div>
 
         <div class="flex items-center gap-2">
+          <span class="text-taupeMuted">開課年級：</span>
+          <select id="gradeFilterSelect" onchange="updateAdvancedFilter('selectedGrade', this.value)" class="bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder rounded-lg px-3 py-1.5">
+            <option value="ALL">全部年級</option>
+            <option value="1">一年級</option>
+            <option value="2">二年級</option>
+            <option value="3">三年級</option>
+            <option value="4">四年級</option>
+            <option value="0">不分年級 / 通識</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2">
           <span class="text-taupeMuted">學分數：</span>
           <select id="creditsFilterSelect" onchange="updateAdvancedFilter('selectedCredits', this.value)" class="bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder rounded-lg px-3 py-1.5">
             <option value="ALL">不限學分</option>
@@ -1073,7 +1085,7 @@
       { period: 9, time: '17:30 - 18:20' }, { period: 10, time: '18:30 - 19:20' }
     ];
 
-    const state = {
+        const state = {
       currentUser: null,
       captchaText: '',
       lastActivity: Date.now(),
@@ -1082,6 +1094,7 @@
       selectedLang: '全部',
       selectedSemester: '115-2',
       selectedDay: 'ALL',
+      selectedGrade: 'ALL',
       onlyAvailable: false,
       viewMode: 'gallery',
       selectedCourseIds: ['NUR101'],
@@ -1093,6 +1106,7 @@
       weeklyPlanCollapsed: false,
       pendingConflictSwap: null
     };
+
 
     let trendChart = null;
     let radarChart = null;
@@ -1721,7 +1735,7 @@
       renderCourses();
     }
 
-        function resetAllFilters() {
+         function resetAllFilters() {
       state.searchQuery = '';
       state.selectedDept = '全部課程';
       state.selectedLang = '全部';
@@ -1729,6 +1743,7 @@
       state.selectedDay = 'ALL';
       state.onlyAvailable = false;
       state.selectedType = 'ALL';
+      state.selectedGrade = 'ALL';
       state.selectedCredits = 'ALL';
       state.selectedPeriod = 'ALL';
       state.hideConflicts = false;
@@ -1738,6 +1753,8 @@
       document.getElementById('dayFilterSelect').value = 'ALL';
       document.getElementById('onlyAvailableCheckbox').checked = false;
       document.getElementById('typeFilterSelect').value = 'ALL';
+      const gradeFilterEl = document.getElementById('gradeFilterSelect');
+      if (gradeFilterEl) gradeFilterEl.value = 'ALL';
       document.getElementById('creditsFilterSelect').value = 'ALL';
       document.getElementById('periodFilterSelect').value = 'ALL';
       document.getElementById('hideConflictCheckbox').checked = false;
@@ -1746,6 +1763,7 @@
       renderFilterControls();
       renderCourses();
     }
+
 
     // 展開／收合進階查詢面板
     function toggleAdvancedFilters() {
@@ -1768,6 +1786,7 @@
     function updateAdvancedBadge() {
       let count = 0;
       if (state.selectedType && state.selectedType !== 'ALL') count++;
+      if (state.selectedGrade && state.selectedGrade !== 'ALL') count++;
       if (state.selectedCredits && state.selectedCredits !== 'ALL') count++;
       if (state.selectedPeriod && state.selectedPeriod !== 'ALL') count++;
       if (state.hideConflicts) count++;
@@ -1784,6 +1803,7 @@
 
     function getFilteredCourses() {
       const selectedType = state.selectedType || 'ALL';
+      const selectedGrade = state.selectedGrade || 'ALL';
       const selectedCredits = state.selectedCredits || 'ALL';
       const selectedPeriod = state.selectedPeriod || 'ALL';
       const hideConflicts = Boolean(state.hideConflicts);
@@ -1813,6 +1833,13 @@
         // 3. 進階篩選：課別（必修／選修／通識）
         if (selectedType !== 'ALL') {
           if (!(c.type || '').includes(selectedType)) return false;
+        }
+
+        // 3.5 進階篩選：開課年級（依北護科目代碼第 9 碼判別：1~4 年級、0 不分年級／通識）
+        if (selectedGrade !== 'ALL') {
+          const codeStr = String(c.code || '').trim();
+          const courseGrade = c.grade ? String(c.grade) : (codeStr.length >= 9 ? codeStr[8] : '0');
+          if (courseGrade !== selectedGrade) return false;
         }
 
         // 4. 進階篩選：學分數
@@ -1849,7 +1876,6 @@
         return true;
       });
     }
-
 
     function formatScheduleText(sched) {
       return sched.map(s => `${DAY_LABELS[s.day]} 第 ${Math.min(...s.periods)}–${Math.max(...s.periods)} 節`).join('、');
