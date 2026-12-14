@@ -765,7 +765,7 @@
   <!-- ===================================================================== -->
   <!-- 5. 個人模擬週課表抽屜                                                -->
   <!-- ===================================================================== -->
-  <div id="timetable-drawer" class="fixed inset-0 z-50 hidden">
+    <div id="timetable-drawer" class="fixed inset-0 z-50 hidden">
     <div id="timetable-backdrop" onclick="closeTimetableDrawer()" class="drawer-backdrop fixed inset-0 bg-black/60 backdrop-blur-xs opacity-0"></div>
     <aside id="timetable-panel" class="drawer-panel fixed top-0 right-0 bottom-0 w-full max-w-5xl bg-estateIvory dark:bg-darkBg border-l border-hairline dark:border-darkBorder shadow-2xl flex flex-col transform translate-x-full">
       <div id="timetable-print-zone" class="flex-1 flex flex-col min-h-0">
@@ -782,6 +782,9 @@
               <input type="checkbox" id="toggle-saturday" onchange="renderTimetableGrid()" class="accent-antiqueGold" />
               <span>顯示週六</span>
             </label>
+                        <button type="button" onclick="clearAllTimetableCourses()" class="inline-flex items-center gap-1.5 px-3.5 py-2 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded text-xs font-medium transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>一鍵清空</span>
+            </button>
             <button onclick="copyTimetableText()" class="inline-flex items-center gap-1.5 px-3.5 py-2 border border-hairline dark:border-darkBorder rounded text-xs font-medium hover:border-antiqueGold">
               <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>複製純文字</span>
             </button>
@@ -804,6 +807,7 @@
       </div>
     </aside>
   </div>
+
 
   <!-- ===================================================================== -->
   <!-- 6. ePortfolio 單一帳號登入彈窗                                       -->
@@ -1197,6 +1201,19 @@
       }
     }
 
+    async function syncEnrollmentsToServer() {
+      if (!state.currentUser || !state.currentUser.accountId) return;
+      try {
+        await fetch(`/api/users/${encodeURIComponent(state.currentUser.accountId)}/enrollments`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ courseIds: state.selectedCourseIds })
+        });
+      } catch (err) {
+        console.warn('同步預選課表至後端失敗：', err);
+      }
+    }
+
     async function submitLogin(e) {
       e.preventDefault();
       const acc = document.getElementById('loginAccountInput').value.trim();
@@ -1248,13 +1265,24 @@
         return;
       }
 
-      // 學生與教師則進入前台選課／授課工作區
+      // 學生與教師則進入前台選課／授課工作區，並從資料庫載入該帳號專屬的預選課表
       state.currentUser = { ...found };
       state.lastActivity = Date.now();
+      try {
+        const enrRes = await fetch(`/api/users/${encodeURIComponent(found.accountId)}/enrollments`);
+        if (enrRes.ok) {
+          const savedIds = await enrRes.json();
+          state.selectedCourseIds = Array.isArray(savedIds) ? savedIds : [];
+        }
+      } catch (err) {
+        console.warn('讀取個人預選課表失敗：', err);
+      }
+
       closeModal('loginModal');
       updateAllUI();
       showToast(`歡迎登入，${found.name}（${found.role.toUpperCase()}）`, 'success');
     }
+
 
 
 
@@ -2901,7 +2929,7 @@
     }
 
         // 模擬週課表、衝堂偵測與學分上限（25學分）把關
-    function toggleCourseSelection(courseId, event) {
+        function toggleCourseSelection(courseId, event) {
       if (event) event.stopPropagation();
       const MAX_CREDITS = 25; // 北護單學期選課學分上限
       const course = COURSES_DATA.find(c => c.id === courseId);
@@ -2910,6 +2938,7 @@
       // 1. 若已在預選課表中 -> 執行移出
       if (state.selectedCourseIds.includes(courseId)) {
         state.selectedCourseIds = state.selectedCourseIds.filter(id => id !== courseId);
+        syncEnrollmentsToServer();
         updateAllUI();
         showToast(`已移出預選課表：「${course.title}」`, 'info');
         return;
@@ -2945,6 +2974,7 @@
           state.selectedCourseIds = state.selectedCourseIds
             .filter(id => !state.pendingConflictSwap.conflictIds.includes(id))
             .concat(state.pendingConflictSwap.newId);
+          syncEnrollmentsToServer();
           closeModal('conflictModal');
           updateAllUI();
           showToast(`已取代衝堂課程（目前共 ${projectedCredits} 學分）`, 'success');
@@ -2961,8 +2991,23 @@
 
       // 4. 通過所有檢核，正式加入預選課表
       state.selectedCourseIds.push(courseId);
+      syncEnrollmentsToServer();
       updateAllUI();
       showToast(`已加入預選課表：「${course.title}」（目前 ${currentCredits + newCourseCredits}/${MAX_CREDITS} 學分）`, 'success');
+    }
+
+    function clearSelectedCourses() {
+      if (!state.selectedCourseIds || state.selectedCourseIds.length === 0) {
+        showToast('目前預選課表已經是空的', 'info');
+        return;
+      }
+      if (!confirm(`確定要一鍵清空目前預選的 ${state.selectedCourseIds.length} 門課程嗎？`)) {
+        return;
+      }
+      state.selectedCourseIds = [];
+      syncEnrollmentsToServer();
+      updateAllUI();
+      showToast('已一鍵清空所有預選課表', 'info');
     }
 
 
@@ -3040,6 +3085,25 @@
       }
       document.getElementById('timetable-tbody').innerHTML = html;
     }
+
+        function clearAllTimetableCourses() {
+      const currentEnrolled = COURSES_DATA.filter(c => (state.selectedCourseIds || []).includes(c.id));
+      if (currentEnrolled.length === 0 && (!state.selectedCourseIds || state.selectedCourseIds.length === 0)) {
+        showToast('目前預選課表已經是空的', 'info');
+        return;
+      }
+      if (!confirm(`確定要一鍵清空目前預選的 ${currentEnrolled.length || state.selectedCourseIds.length} 門課程嗎？`)) {
+        return;
+      }
+      state.selectedCourseIds = [];
+      if (typeof syncEnrollmentsToServer === 'function') {
+        syncEnrollmentsToServer();
+      }
+      updateAllUI();
+      renderTimetableGrid();
+      showToast('已一鍵清空所有預選課表', 'info');
+    }
+
 
     function copyTimetableText() {
       const enrolled = COURSES_DATA.filter(c => state.selectedCourseIds.includes(c.id));

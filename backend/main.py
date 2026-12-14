@@ -17,7 +17,8 @@ EDIT_WINDOW_SECONDS = 3 * 60 * 60
 BANNED_WORDS = [
     "幹你", "幹您", "操你", "靠北", "靠杯", "媽的", "他媽", "智障", "白痴", "白癡",
     "腦殘", "低能", "去死", "垃圾老師", "廢物", "神經病", "混蛋", "王八蛋", "畜生",
-    "妓女", "破麻", "婊子", "賤人", "fuck", "shit", "bitch", "asshole", "idiot"
+    "妓女", "破麻", "婊子", "賤人", "fuck", "shit", "bitch", "asshole", "idiot",
+    "你媽", "肏你媽", "你他媽", "🖕", "💩", "幹你娘"
 ]
 
 
@@ -81,6 +82,14 @@ def init_db():
             phone TEXT,
             backup_email TEXT,
             is_active INTEGER DEFAULT 1
+        )
+    ''')
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS enrollments (
+            account_id TEXT NOT NULL,
+            course_id TEXT NOT NULL,
+            created_at TEXT,
+            PRIMARY KEY (account_id, course_id)
         )
     ''')
 
@@ -670,7 +679,20 @@ def delete_course_review(course_id, review_id):
     return jsonify({"status": "deleted", "id": review_id})
 
 
-# ==================== 登入驗證與師生帳號管理 API ====================
+@app.route("/api/admin/reviews/<review_id>", methods=["DELETE"])
+def admin_delete_review(review_id):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("DELETE FROM reviews WHERE id = ?", (review_id,))
+    deleted = c.rowcount
+    conn.commit()
+    conn.close()
+    if deleted == 0:
+        return jsonify({"detail": "找不到該則評價"}), 404
+    return jsonify({"status": "deleted", "id": review_id})
+
+
+# ==================== 登入驗證、師生帳號與個人選課 API ====================
 
 @app.route("/api/auth/login", methods=["POST"])
 def auth_login():
@@ -686,6 +708,33 @@ def auth_login():
     if not u["is_active"]:
         return jsonify({"detail": "此帳號已被教務處停用，請洽管理員"}), 403
     return jsonify(serialize_user(u))
+
+
+@app.route("/api/users/<account_id>/enrollments", methods=["GET"])
+def get_user_enrollments(account_id):
+    conn = sqlite3.connect(DB_PATH)
+    rows = conn.execute("SELECT course_id FROM enrollments WHERE account_id = ?", (account_id,)).fetchall()
+    conn.close()
+    return jsonify([r[0] for r in rows])
+
+
+@app.route("/api/users/<account_id>/enrollments", methods=["PUT"])
+def save_user_enrollments(account_id):
+    data = request.get_json(silent=True) or {}
+    course_ids = data.get("courseIds", [])
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("DELETE FROM enrollments WHERE account_id = ?", (account_id,))
+    for cid in course_ids:
+        c.execute(
+            "INSERT OR IGNORE INTO enrollments (account_id, course_id, created_at) VALUES (?, ?, ?)",
+            (account_id, str(cid), now_str)
+        )
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "saved", "count": len(course_ids)})
 
 
 @app.route("/api/users", methods=["GET"])
