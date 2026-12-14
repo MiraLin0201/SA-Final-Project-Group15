@@ -1,0 +1,24 @@
+name: Semgrep SAST Scan
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  semgrep:
+    name: Run Semgrep SAST (Medium & High)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep scan
+        run: |
+          git config --global --add safe.directory /github/workspace
+          semgrep scan --config p/default --severity ERROR --severity WARNING --error
+        env:
+          SEMGREP_SEND_METRICS: off
