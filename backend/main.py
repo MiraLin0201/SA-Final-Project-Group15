@@ -107,6 +107,18 @@ def init_db():
             created_at TEXT
         )
     ''')
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS grades (
+            id TEXT PRIMARY KEY,
+            account_id TEXT NOT NULL,
+            semester TEXT NOT NULL,
+            code TEXT NOT NULL,
+            title TEXT NOT NULL,
+            type TEXT,
+            credits REAL,
+            score REAL NOT NULL
+        )
+    ''')
 
     # 舊資料庫無痛自動補齊新欄位（若已存在則略過）
     existing_course_cols = [row[1] for row in c.execute("PRAGMA table_info(courses)").fetchall()]
@@ -121,11 +133,15 @@ def init_db():
     if "created_ts" not in existing_review_cols:
         c.execute("ALTER TABLE reviews ADD COLUMN created_ts REAL")
 
-    # 寫入系統預設測試帳號（若已存在則略過，保留管理者在後台修改的設定）
+    # 寫入系統預設測試帳號（若已存在則保留後台既有的姓名與系級設定）
     default_users = [
         ('admin01', '123456', '王教務管理員', '教務處課務組', 'admin', '02-28227101 #2310', 'admin@ntunhs.edu.tw', 1),
         ('prof01', '123456', '林淑芬 教授', '護理系', 'teacher', '02-28227101 #3105', 'sflin@ntunhs.edu.tw', 1),
         ('11214001', '123456', '陳怡君', '護理系 三年級', 'student', '0912-345-678', '11214001@ntunhs.edu.tw', 1),
+        ('132214206', '123456', '小翰', '健康事業管理系 4年級', 'student', '', '132214206@ntunhs.edu.tw', 1),
+        ('132214222', '123456', '廷翰 碩士生', '資訊管理系', 'student', '', '132214222@ntunhs.edu.tw', 1),
+        ('132214233', '123456', '毅', '運動保健系 3年級', 'student', '', '132214233@ntunhs.edu.tw', 1),
+        ('132214236', '123456', '阿道', '資訊管理系', 'student', '', '132214236@ntunhs.edu.tw', 1),
     ]
     for u in default_users:
         c.execute('''
@@ -133,6 +149,41 @@ def init_db():
             (account_id, password, name, department, role, phone, backup_email, is_active)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ''', u)
+
+    # 預先寫入全體組員測試學生帳號的專屬歷年成績單（不會刪除或覆蓋任何現有帳號）
+    default_grades = [
+        # 1. 陳怡君 (11214001) - 護理系
+        ('g_11214001_1', '11214001', '114-1', 'NUR-101', '基礎護理學', '專業必修', 3, 85),
+        ('g_11214001_2', '11214001', '114-1', 'PHA-201', '臨床藥理學', '專業必修', 3, 54),
+        ('g_11214001_3', '11214001', '114-2', 'GEN-118', '醫療人文與倫理', '通識', 2, 91),
+        ('g_11214001_4', '11214001', '114-2', 'BIO-204', '病理生理學', '專業必修', 3, 52),
+
+        # 2. 小翰 (132214206) - 健康事業管理系
+        ('g_132214206_1', '132214206', '114-1', 'HCM-101', '健康事業管理概論', '專業必修', 3, 84),
+        ('g_132214206_2', '132214206', '114-2', 'HCM-204', '醫療品質管理', '專業必修', 3, 57),
+        ('g_132214206_3', '132214206', '114-2', 'GEN-110', '健康經濟學導論', '通識', 2, 88),
+
+        # 3. 廷翰 碩士生 (132214222) - 資訊管理系（全科及格對照組）
+        ('g_132214222_1', '132214222', '114-1', 'MIS-501', '高等系統分析與設計', '專業必修', 3, 92),
+        ('g_132214222_2', '132214222', '114-2', 'MIS-508', '健康大數據探勘專題', '專業選修', 3, 90),
+
+        # 4. 毅 (132214233) - 運動保健系
+        ('g_132214233_1', '132214233', '114-1', 'ESH-101', '運動保健學概論', '專業必修', 3, 86),
+        ('g_132214233_2', '132214233', '114-2', 'ESH-203', '運動生理學', '專業必修', 3, 56),
+        ('g_132214233_3', '132214233', '114-2', 'GEN-112', '健康生活與壓力調適', '通識', 2, 90),
+
+        # 5. 阿道 (132214236) - 資訊管理系（資料庫系統被當 55 分）
+        ('g_132214236_1', '132214236', '114-1', 'MIS-101', '計算機概論', '專業必修', 3, 82),
+        ('g_132214236_2', '132214236', '114-1', 'MIS-202', '程式設計', '專業必修', 3, 78),
+        ('g_132214236_3', '132214236', '114-2', 'MIS-205', '資料庫系統', '專業必修', 3, 55),
+        ('g_132214236_4', '132214236', '114-2', 'GEN-105', '資訊倫理與法規', '通識', 2, 89),
+    ]
+    for g in default_grades:
+        c.execute('''
+            INSERT OR IGNORE INTO grades
+            (id, account_id, semester, code, title, type, credits, score)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ''', g)
 
     conn.commit()
     conn.close()
@@ -603,7 +654,6 @@ def add_course_review(course_id):
     if not comment:
         return jsonify({"detail": "請填寫修課心得內容"}), 400
 
-    # 不良字眼雙重檢查
     if contains_profanity(comment) or contains_profanity(author) or any(contains_profanity(str(t)) for t in tags):
         return jsonify({"detail": "留言或暱稱包含不當／不雅字眼，系統已自動攔截，請修正後再送出。"}), 400
 
@@ -783,6 +833,64 @@ def save_user_enrollments(account_id):
     conn.commit()
     conn.close()
     return jsonify({"status": "saved", "count": len(course_ids)})
+
+
+@app.route("/api/users/<account_id>/grades", methods=["GET"])
+def get_user_grades(account_id):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    rows = c.execute(
+        "SELECT * FROM grades WHERE account_id = ? ORDER BY semester ASC, code ASC",
+        (account_id,)
+    ).fetchall()
+
+    # 若為新建立的學生帳號尚無成績紀錄，自動補發一組含待重修科目的預設歷年成績單
+    if not rows:
+        fallback = [
+            (f"g_{account_id}_1", account_id, "114-1", "GEN-101", "大學國文與思辨", "通識", 2, 84),
+            (f"g_{account_id}_2", account_id, "114-2", "MIS-205", "資料庫系統", "專業必修", 3, 55),
+            (f"g_{account_id}_3", account_id, "114-2", "ENG-102", "實用護理英文", "共同必修", 2, 79),
+        ]
+        for item in fallback:
+            c.execute('''
+                INSERT OR IGNORE INTO grades
+                (id, account_id, semester, code, title, type, credits, score)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ''', item)
+        conn.commit()
+        rows = c.execute(
+            "SELECT * FROM grades WHERE account_id = ? ORDER BY semester ASC, code ASC",
+            (account_id,)
+        ).fetchall()
+
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route("/api/users/<account_id>/grades", methods=["POST"])
+def upsert_user_grade(account_id):
+    data = request.get_json(silent=True) or {}
+    semester = str(data.get("semester", "114-2")).strip()
+    code = str(data.get("code", "")).strip()
+    title = str(data.get("title", "")).strip()
+    course_type = str(data.get("type", "專業必修")).strip()
+    credits = float(data.get("credits", 3))
+    score = float(data.get("score", 60))
+
+    if not code or not title:
+        return jsonify({"detail": "請填寫科目代碼與名稱"}), 400
+
+    grade_id = f"g_{account_id}_{semester}_{code}"
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute('''
+        INSERT OR REPLACE INTO grades (id, account_id, semester, code, title, type, credits, score)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ''', (grade_id, account_id, semester, code, title, course_type, credits, score))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "saved", "id": grade_id}), 201
 
 
 @app.route("/api/users", methods=["GET"])

@@ -6,21 +6,35 @@
  const date=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`, plus=(n,base=new Date())=>{let d=new Date(base);d.setDate(d.getDate()+n);return date(d)}, today=date();
  const source=()=>COURSES_DATA.filter(c=>c.status==='active'), course=id=>COURSES_DATA.find(c=>c.id===id), ct=id=>course(id)?.title||'課程已移除';
 
- // 學生正式／預選課表（優先採用學生目前預選課程，若尚未選課則顯示示範課）
  const formal=()=>{
    const selected=(state.selectedCourseIds||[]).map(course).filter(Boolean);
    if(selected.length>0)return selected;
    return ['NUR101','HCM302','GEN118'].map(course).filter(Boolean);
  };
 
- // 歷年修課成績單（含不及格被當科目示範，供一鍵重修測試）
- const TRANSCRIPT_RECORDS=[
-   {semester:'114-1',code:'NUR-101',title:'基礎護理學',type:'專業必修',credits:3,score:85},
-   {semester:'114-1',code:'ANA-102',title:'人體解剖學',type:'專業必修',credits:3,score:88},
-   {semester:'114-1',code:'PHA-201',title:'臨床藥理學',type:'專業必修',credits:3,score:54},
-   {semester:'114-2',code:'GEN-118',title:'醫療人文與倫理',type:'通識',credits:2,score:91},
-   {semester:'114-2',code:'BIO-204',title:'病理生理學',type:'專業必修',credits:3,score:52}
- ];
+ // 依登入學生帳號動態載入後端 SQLite 個人歷年成績單
+ let userGradesCache = [];
+ let loadedGradesAccountId = '';
+
+ async function syncUserGradesFromServer() {
+   const acc = state.currentUser?.role === 'student' ? state.currentUser.accountId : '';
+   if (!acc) {
+     userGradesCache = [];
+     loadedGradesAccountId = '';
+     return;
+   }
+   if (acc === loadedGradesAccountId) return;
+   loadedGradesAccountId = acc;
+   try {
+     const res = await fetch(`/api/users/${encodeURIComponent(acc)}/grades`);
+     if (res.ok) {
+       userGradesCache = await res.json();
+       render();
+     }
+   } catch (e) {
+     console.warn('載入學生成績單失敗', e);
+   }
+ }
 
  const allowed=()=>state.currentUser?.role==='student';
  let view='home', sub='courses', libMode='all', query='', filterCourse='all', calMonth=new Date(), calDay=today, calMode='month', noticesFilter='all', db=null, dbKey='';
@@ -76,15 +90,42 @@
    if(window.lucide)lucide.createIcons();
  }
 
- function home(){const d=data(), yes=allowed(), enrolled=formal();let out=heading('MY CAMPUS / 115-1',''+(state.currentUser?'你好，'+esc(state.currentUser.name)+'。':'歡迎來到北護智慧校園'), '課程、學習資源與校園服務，一站整合。 '+today,act('查詢課程','nav','catalogue',true));if(yes){const stats=[['目前預選／修習學分',enrolled.reduce((a,c)=>a+c.credits,0),'learning'],['待繳作業',d.assignments.filter(a=>!a.file).length,'learning'],['借閱書籍',d.loans.length,'library'],['未讀通知',notices().filter(n=>!d.read.includes(n.id)).length,'notifications']];out+=`<div class="cp-grid four">${stats.map(([t,v,p])=>`<button class="cp-card text-left" data-cp="nav" data-arg="${p}"><div class="cp-muted">${t}</div><div class="cp-stat">${v}</div><div class="cp-kicker">查看明細 ↗</div></button>`).join('')}</div><div class="cp-grid">${card('今日修習課程',enrolled.filter(c=>c.schedule.some(s=>s.day===new Date().getDay())).map(c=>row(c.title,formatScheduleText(c.schedule)+'｜'+c.location,act('進入 iClass','materials',c.id,true))).join('')||empty('今天沒有排定課程。'),'calendar-days')}${card('近期學習任務',d.assignments.filter(a=>!a.file).map(a=>row(a.title,ct(a.course)+'｜'+a.due,act('查看','assignment',a.id))).join('')||empty('目前沒有待繳作業。'),'clipboard-list')}</div>`}else out+=locked();out+='<div class="cp-grid three" style="margin-top:16px">'+[['learning','graduation-cap','學習中心','iClass 教材、作業與被當重修'],['library','library-big','圖書資源','課程書目、館藏及借閱'],['calendar','calendar-days','校園行事曆','正式課表、待辦與考試'],['services','landmark','校務服務','請假、微學分與教室借用'],['catalogue','search','課程查詢','保留原本課程檢索與評價'],['notifications','bell','通知中心','集中各校內平台消息']].map(([p,i,t,desc])=>`<button class="cp-card cp-quick" data-cp="nav" data-arg="${p}">${icon(i)}<div class="cp-grow"><div class="cp-label">${t}</div><div class="cp-muted">${desc}</div></div>↗</button>`).join('')+'</div>';return out}
+ function home(){
+   const d=data(), yes=allowed(), enrolled=formal();
+   const failedList=yes?userGradesCache.filter(g=>Number(g.score)<60):[];
+   let out=heading('MY CAMPUS / 115-1',''+(state.currentUser?'你好，'+esc(state.currentUser.name)+'。':'歡迎來到北護智慧校園'), '課程、學習資源與校園服務，一站整合。 '+today,act('查詢課程','nav','catalogue',true));
+   if(yes){
+     if(failedList.length>0){
+       out+=`<div class="cp-card" style="border-color:rgba(158,42,43,0.45);background:rgba(158,42,43,0.05);margin-bottom:16px">
+         <div class="cp-row" style="padding:0">
+           <div class="cp-grow">
+             <div class="cp-label text-burgundyAlert">⚠ 修業預警：偵測到 ${failedList.length} 門歷年不及格科目（${failedList.map(f=>esc(f.title)+' '+f.score+'分').join('、')}）</div>
+             <p class="cp-muted">建議於本學期進行重修，系統已為您比對開課清單並支援一鍵加入預選課表。</p>
+           </div>
+           <div class="cp-actions">
+             ${act('前往一鍵重修選課 →','gotoreview','',true)}
+           </div>
+         </div>
+       </div>`;
+     }
 
- // 一鍵重修：比對資料庫中同名或同代碼之開課課程，自動加入預選課表
+     const stats=[
+       ['目前預選／修習學分',enrolled.reduce((a,c)=>a+c.credits,0),'learning'],
+       ['待重修不及格科目',failedList.length,'gotoreview'],
+       ['借閱書籍',d.loans.length,'library'],
+       ['未讀通知',notices().filter(n=>!d.read.includes(n.id)).length,'notifications']
+     ];
+     out+=`<div class="cp-grid four">${stats.map(([t,v,p])=>`<button class="cp-card text-left" data-cp="${p==='gotoreview'?'gotoreview':'nav'}" data-arg="${p}"><div class="cp-muted">${t}</div><div class="cp-stat">${v}</div><div class="cp-kicker">查看明細 ↗</div></button>`).join('')}</div><div class="cp-grid">${card('今日修習課程',enrolled.filter(c=>c.schedule.some(s=>s.day===new Date().getDay())).map(c=>row(c.title,formatScheduleText(c.schedule)+'｜'+c.location,act('進入 iClass','materials',c.id,true))).join('')||empty('今天沒有排定課程。'),'calendar-days')}${card('近期學習任務',d.assignments.filter(a=>!a.file).map(a=>row(a.title,ct(a.course)+'｜'+a.due,act('查看','assignment',a.id))).join('')||empty('目前沒有待繳作業。'),'clipboard-list')}</div>`;
+   }else out+=locked();
+   out+='<div class="cp-grid three" style="margin-top:16px">'+[['learning','graduation-cap','學習中心','iClass 教材、作業與被當重修'],['library','library-big','圖書資源','課程書目、館藏及借閱'],['calendar','calendar-days','校園行事曆','正式課表、待辦與考試'],['services','landmark','校務服務','請假、微學分與教室借用'],['catalogue','search','課程查詢','保留原本課程檢索與評價'],['notifications','bell','通知中心','集中各校內平台消息']].map(([p,i,t,desc])=>`<button class="cp-card cp-quick" data-cp="nav" data-arg="${p}">${icon(i)}<div class="cp-grow"><div class="cp-label">${t}</div><div class="cp-muted">${desc}</div></div>↗</button>`).join('')+'</div>';
+   return out;
+ }
+
  function retakeFailedCourse(title, code){
    if(!requireStudent())return;
    const cleanTitle=String(title||'').trim();
    const cleanCode=String(code||'').trim();
 
-   // 1. 優先精準比對課程名稱或科目代碼，若無則模糊比對關鍵字
    let match=COURSES_DATA.find(c=>c.status==='active' && (c.title===cleanTitle || c.code===cleanCode));
    if(!match){
      const keyword=cleanTitle.slice(0,3);
@@ -100,7 +141,6 @@
      return;
    }
 
-   // 2. 呼叫系統原有選課函式（自動執行衝堂與 25 學分上限檢核）
    toggleCourseSelection(match.id);
    if(state.selectedCourseIds.includes(match.id)){
      render();
@@ -109,7 +149,7 @@
  }
 
  function learning(){
-   let out=heading('LEARNING CENTER','學習中心','整合 iClass 互動教室與歷年修業成績重修檢核',link('iClass 官方','iclass')+link('ePortfolio 官方','portfolio'));
+   let out=heading('LEARNING CENTER','學習中心','整合 iClass 互動教室與個人歷年成績單重修檢核',link('iClass 官方','iclass')+link('ePortfolio 官方','portfolio'));
    if(!allowed())return out+locked();
    const d=data();
    out+='<div class="cp-pills">'+[['courses','我的課程 (iClass)'],['tasks','作業管理'],['credits','修業進度與成績單']].map(([v,t])=>`<button class="cp-btn ${sub===v?'active':''}" data-cp="sub" data-arg="${v}">${t}</button>`).join('')+'</div>';
@@ -118,38 +158,40 @@
 
    if(sub==='credits'){
      const groups=[['專業必修',48,60],['專業選修',24,36],['通識',18,24],['其他',2,8]];
-     const failedCount=TRANSCRIPT_RECORDS.filter(r=>r.score<60).length;
+     const failedCount=userGradesCache.filter(r=>Number(r.score)<60).length;
 
-     const transcriptHtml=TRANSCRIPT_RECORDS.map(r=>{
-       const isFailed=r.score<60;
-       const matchedCourse=COURSES_DATA.find(c=>c.status==='active' && (c.title===r.title || c.code===r.code || c.title.includes(r.title.slice(0,3))));
-       const alreadySelected=matchedCourse && state.selectedCourseIds.includes(matchedCourse.id);
+     const transcriptHtml=userGradesCache.length===0
+       ? empty('正在載入您的歷年修課成績單...')
+       : userGradesCache.map(r=>{
+           const isFailed=Number(r.score)<60;
+           const matchedCourse=COURSES_DATA.find(c=>c.status==='active' && (c.title===r.title || c.code===r.code || c.title.includes(String(r.title||'').slice(0,3))));
+           const alreadySelected=matchedCourse && state.selectedCourseIds.includes(matchedCourse.id);
 
-       let actionBtn='';
-       if(isFailed){
-         if(alreadySelected){
-           actionBtn=`<span class="cp-tag cp-good">✓ 已加入重修預選（${esc(matchedCourse.title)}）</span>`;
-         }else{
-           actionBtn=`<button type="button" class="cp-btn primary" data-cp="retake" data-arg="${esc(r.title)}||${esc(r.code)}">⚡ 一鍵加入重修預選</button>`;
-         }
-       }else{
-         actionBtn=`<span class="cp-tag cp-good">及格取得學分</span>`;
-       }
+           let actionBtn='';
+           if(isFailed){
+             if(alreadySelected){
+               actionBtn=`<span class="cp-tag cp-good">✓ 已加入重修預選（${esc(matchedCourse.title)}）</span>`;
+             }else{
+               actionBtn=`<button type="button" class="cp-btn primary" data-cp="retake" data-arg="${esc(r.title)}||${esc(r.code)}">⚡ 一鍵加入重修預選</button>`;
+             }
+           }else{
+             actionBtn=`<span class="cp-tag cp-good">及格取得學分</span>`;
+           }
 
-       return row(
-         `${r.title}（${r.code}）`,
-         `${r.semester} 學期｜${r.type}｜${r.credits} 學分｜實得成績：${r.score} 分`,
-         actionBtn,
-         isFailed ? '<span class="cp-tag cp-alert">不及格（待重修）</span>' : ''
-       );
-     }).join('');
+           return row(
+             `${r.title}（${r.code}）`,
+             `${r.semester} 學期｜${r.type}｜${r.credits} 學分｜實得成績：${r.score} 分`,
+             actionBtn,
+             isFailed ? '<span class="cp-tag cp-alert">不及格（待重修）</span>' : ''
+           );
+         }).join('');
 
      return out+`
        <div class="cp-grid">
-         ${card('修業學分進度','<div class="cp-stat">92 / 128</div><p class="cp-muted">已取得 92 學分，尚缺 36 學分；目前共有 <strong class="text-burgundyAlert">'+failedCount+' 門不及格待重修科目</strong>。</p>'+groups.map(([t,x,y])=>`<div class="cp-row"><div class="cp-grow"><div class="cp-label">${t} <span class="cp-muted">${x} / ${y}</span></div><div class="cp-progress"><span style="width:${x/y*100}%"></span></div></div></div>`).join(''),'chart-no-axes-column')}
+         ${card('修業學分進度','<div class="cp-stat">92 / 128</div><p class="cp-muted">學號 '+esc(state.currentUser.accountId)+'｜已取得 92 學分，目前共有 <strong class="text-burgundyAlert">'+failedCount+' 門不及格待重修科目</strong>。</p>'+groups.map(([t,x,y])=>`<div class="cp-row"><div class="cp-grow"><div class="cp-label">${t} <span class="cp-muted">${x} / ${y}</span></div><div class="cp-progress"><span style="width:${x/y*100}%"></span></div></div></div>`).join(''),'chart-no-axes-column')}
          ${card('不衝堂選修推薦',source().filter(c=>!formal().some(f=>f.id===c.id)&&!formal().some(f=>isScheduleOverlap(f.schedule,c.schedule))).slice(0,4).map(c=>row(c.title,c.type+'｜'+c.credits+' 學分',act('查看','detail',c.id))).join('')||empty('目前沒有不衝堂的額外推薦課程。'),'lightbulb')}
        </div>
-       ${card('歷年修課成績單（不及格科目支援一鍵重修）',transcriptHtml,'file-text')}
+       ${card('個人歷年修課成績單（不及格科目支援一鍵重修）',transcriptHtml,'file-text')}
      `;
    }
 
@@ -169,7 +211,6 @@
  const close=()=>$('cp-dialog').classList.add('cp-hidden');
  function form(title,kind,fields,arg=''){modal(title,`<form class="cp-form" data-cp-form="${kind}" data-arg="${esc(arg)}">${fields}<p class="cp-muted">僅儲存在本機示範資料，不會送交校方。</p><button type="submit" class="cp-btn primary">確認模擬操作</button></form>`)}
 
- // 開啟真實前後端連動的互動式 iClass 數位教室
  function materials(id){
    if(!requireStudent())return;
    if(typeof openInteractiveIclass==='function'){
@@ -177,7 +218,7 @@
    }
  }
 
- function handle(action,arg){const d=data();switch(action){case'nav':setView(arg);return;case'login':handleAuthClick();return;case'planner':openTimetableDrawer();return;case'detail':close();openCourseDetail(arg);return;case'sub':sub=arg;break;case'libmode':libMode=arg;break;case'coursebooks':closeCourseDetail();filterCourse=arg;query='';libMode='all';setView('library');return;case'calmode':calMode=arg;break;case'calday':calDay=arg;break;case'month':if(arg==='0'){calMonth=new Date();calDay=today}else{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+Number(arg),1);calDay=date(calMonth)}break;case'noticefilter':noticesFilter=arg;break;case'close':close();return;case'materials':materials(arg);return;case'retake':{const [t,c]=arg.split('||');retakeFailedCourse(t,c);return}case'assignment':{if(!requireStudent())return;let a=d.assignments.find(x=>x.id===arg);if(!a)return;form(a.title,'assignment',`<label>截止日期<input class="cp-input" value="${a.due}" disabled></label><label>選擇示範作業檔案<input required class="cp-input" name="file" type="file"></label><p class="cp-muted">只記錄檔名，不會上傳或儲存檔案內容。</p>`,arg);return}case'reserve':if(!requireStudent())return;if(d.reservations.includes(arg)){d.reservations=d.reservations.filter(x=>x!==arg);notify('已取消預約',book(arg)?.title||'書籍','圖書館')}else{d.reservations.push(arg);notify('預約已登記（模擬）',book(arg)?.title||'書籍','圖書館')}break;case'renew':if(!requireStudent())return;{let b=d.loans.find(x=>x.id===arg);if(b&&!b.renewed){b.due=plus(14,new Date(b.due+'T12:00:00'));b.renewed=true;d.read=d.read.filter(id=>id!=='loan'+arg);notify('續借成功（模擬）','新到期日 '+b.due,'圖書館')}}break;case'read':if(!requireStudent())return;d.read=d.read.includes(arg)?d.read.filter(x=>x!==arg):[...d.read,arg];break;case'readall':if(!requireStudent())return;d.read=notices().map(x=>x.id);break;case'addevent':if(!requireStudent())return;form('新增個人待辦','event',`<label>日期<input type="date" class="cp-input" required name="date" value="${esc(arg)}"></label><label>事項<input class="cp-input" name="title" maxlength="80" required placeholder="例如：完成期末簡報"></label>`);return;case'deleteevent':if(!requireStudent())return;d.events=d.events.filter(x=>x.id!==arg);break;case'leave':if(!requireStudent())return;form('課程請假（示範）','leave',`<label>課程<select class="cp-input" name="course">${formal().map(c=>`<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('')}</select></label><label>日期<input class="cp-input" type="date" required name="date" min="${today}" value="${today}"></label><label>假別<select class="cp-input" name="type"><option>事假</option><option>病假</option><option>公假</option></select></label><label>原因（請填示範文字）<textarea class="cp-input" name="reason" required maxlength="100"></textarea></label>`);return;case'cancelLeave':if(!requireStudent())return;d.leaves=d.leaves.filter(a=>a.id!==arg);notify('請假已撤回（模擬）','申請紀錄已更新','學務系統');break;case'micro':if(!requireStudent())return;{let enrolled=d.micro.includes(arg);d.micro=enrolled?d.micro.filter(x=>x!==arg):[...d.micro,arg];notify(enrolled?'取消活動報名（模擬）':'活動報名成功（模擬）',arg==='m1'?'健康照護 AI 應用工作坊':'學術簡報與表達技巧','微學分')}break;case'room':if(!requireStudent())return;form('教室查詢及借用（示範）','room',`<label>教室<select class="cp-input" name="room"><option>示範教室 A101</option><option>示範教室 B202</option><option>示範討論室 C303</option></select></label><label>日期<input class="cp-input" type="date" min="${today}" value="${today}" required name="date"></label><label>時段<select class="cp-input" name="time"><option>09:00–11:00</option><option>13:00–15:00</option><option>15:00–17:00</option></select></label>`);return;case'cancelRoom':if(!requireStudent())return;d.rooms=d.rooms.filter(a=>a.id!==arg);notify('教室借用已取消（模擬）','借用紀錄已更新','教室借用');break;default:return}save();render();if(state.activeDetailCourseId&&state.activeDrawerTab==='resources'){let c=course(state.activeDetailCourseId);if(c)renderDrawerTabContent(c)} }
+ function handle(action,arg){const d=data();switch(action){case'nav':setView(arg);return;case'gotoreview':sub='credits';setView('learning');return;case'login':handleAuthClick();return;case'planner':openTimetableDrawer();return;case'detail':close();openCourseDetail(arg);return;case'sub':sub=arg;break;case'libmode':libMode=arg;break;case'coursebooks':closeCourseDetail();filterCourse=arg;query='';libMode='all';setView('library');return;case'calmode':calMode=arg;break;case'calday':calDay=arg;break;case'month':if(arg==='0'){calMonth=new Date();calDay=today}else{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+Number(arg),1);calDay=date(calMonth)}break;case'noticefilter':noticesFilter=arg;break;case'close':close();return;case'materials':materials(arg);return;case'retake':{const [t,c]=arg.split('||');retakeFailedCourse(t,c);return}case'assignment':{if(!requireStudent())return;let a=d.assignments.find(x=>x.id===arg);if(!a)return;form(a.title,'assignment',`<label>截止日期<input class="cp-input" value="${a.due}" disabled></label><label>選擇示範作業檔案<input required class="cp-input" name="file" type="file"></label><p class="cp-muted">只記錄檔名，不會上傳或儲存檔案內容。</p>`,arg);return}case'reserve':if(!requireStudent())return;if(d.reservations.includes(arg)){d.reservations=d.reservations.filter(x=>x!==arg);notify('已取消預約',book(arg)?.title||'書籍','圖書館')}else{d.reservations.push(arg);notify('預約已登記（模擬）',book(arg)?.title||'書籍','圖書館')}break;case'renew':if(!requireStudent())return;{let b=d.loans.find(x=>x.id===arg);if(b&&!b.renewed){b.due=plus(14,new Date(b.due+'T12:00:00'));b.renewed=true;d.read=d.read.filter(id=>id!=='loan'+arg);notify('續借成功（模擬）','新到期日 '+b.due,'圖書館')}}break;case'read':if(!requireStudent())return;d.read=d.read.includes(arg)?d.read.filter(x=>x!==arg):[...d.read,arg];break;case'readall':if(!requireStudent())return;d.read=notices().map(x=>x.id);break;case'addevent':if(!requireStudent())return;form('新增個人待辦','event',`<label>日期<input type="date" class="cp-input" required name="date" value="${esc(arg)}"></label><label>事項<input class="cp-input" name="title" maxlength="80" required placeholder="例如：完成期末簡報"></label>`);return;case'deleteevent':if(!requireStudent())return;d.events=d.events.filter(x=>x.id!==arg);break;case'leave':if(!requireStudent())return;form('課程請假（示範）','leave',`<label>課程<select class="cp-input" name="course">${formal().map(c=>`<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('')}</select></label><label>日期<input class="cp-input" type="date" required name="date" min="${today}" value="${today}"></label><label>假別<select class="cp-input" name="type"><option>事假</option><option>病假</option><option>公假</option></select></label><label>原因（請填示範文字）<textarea class="cp-input" name="reason" required maxlength="100"></textarea></label>`);return;case'cancelLeave':if(!requireStudent())return;d.leaves=d.leaves.filter(a=>a.id!==arg);notify('請假已撤回（模擬）','申請紀錄已更新','學務系統');break;case'micro':if(!requireStudent())return;{let enrolled=d.micro.includes(arg);d.micro=enrolled?d.micro.filter(x=>x!==arg):[...d.micro,arg];notify(enrolled?'取消活動報名（模擬）':'活動報名成功（模擬）',arg==='m1'?'健康照護 AI 應用工作坊':'學術簡報與表達技巧','微學分')}break;case'room':if(!requireStudent())return;form('教室查詢及借用（示範）','room',`<label>教室<select class="cp-input" name="room"><option>示範教室 A101</option><option>示範教室 B202</option><option>示範討論室 C303</option></select></label><label>日期<input class="cp-input" type="date" min="${today}" value="${today}" required name="date"></label><label>時段<select class="cp-input" name="time"><option>09:00–11:00</option><option>13:00–15:00</option><option>15:00–17:00</option></select></label>`);return;case'cancelRoom':if(!requireStudent())return;d.rooms=d.rooms.filter(a=>a.id!==arg);notify('教室借用已取消（模擬）','借用紀錄已更新','教室借用');break;default:return}save();render();if(state.activeDetailCourseId&&state.activeDrawerTab==='resources'){let c=course(state.activeDetailCourseId);if(c)renderDrawerTabContent(c)} }
  document.addEventListener('click',e=>{let tab=e.target.closest('[data-cp-tab]');if(tab){setView(tab.dataset.cpTab);return}let b=e.target.closest('[data-cp]');if(b)handle(b.dataset.cp,b.dataset.arg||'');if(e.target===$('cp-dialog'))close()});
  document.addEventListener('input',e=>{if(e.target.id==='cp-book-search'){query=e.target.value;$('cp-book-results').innerHTML=bookRows(filteredBooks());if(window.lucide)lucide.createIcons()}});document.addEventListener('change',e=>{if(e.target.id==='cp-book-course'){filterCourse=e.target.value;$('cp-book-results').innerHTML=bookRows(filteredBooks());if(window.lucide)lucide.createIcons()}});
  document.addEventListener('submit',e=>{let f=e.target;if(!f.dataset.cpForm)return;e.preventDefault();if(!requireStudent())return;let d=data(),fd=new FormData(f),v=k=>String(fd.get(k)||'').trim(),id='x'+Date.now();switch(f.dataset.cpForm){case'assignment':{let a=d.assignments.find(x=>x.id===f.dataset.arg),file=fd.get('file');if(!a||!file?.name)return;a.file=file.name;notify('作業已繳交（模擬）',a.title,'iClass');break}case'event':if(!v('title'))return;d.events.push({id,title:v('title'),date:v('date'),src:'個人待辦'});break;case'leave':{let c=course(v('course')),day=new Date(v('date')+'T12:00:00').getDay();if(!c||!c.schedule.some(s=>s.day===day)){showToast('該日期並非所選課程的上課日','error');return}if(d.leaves.some(x=>x.date===v('date')&&x.course===v('course'))){showToast('已存在相同課程請假申請','error');return}d.leaves.push({id,course:v('course'),date:v('date'),type:v('type')});notify('請假申請已建立（模擬）',ct(v('course'))+'｜待審核','學務系統');break}case'room':if(d.rooms.some(a=>a.date===v('date')&&a.time===v('time')&&a.room===v('room'))){showToast('該時段已有本機預約','error');return}d.rooms.push({id,room:v('room'),date:v('date'),time:v('time')});notify('教室預約成功（模擬）',v('room')+' '+v('date'),'教室借用');break;default:return}save();close();render();showToast('示範操作完成，已更新本機紀錄','success')});
@@ -194,6 +235,13 @@
    const isAdmin = role === 'admin';
    const isTeacher = role === 'teacher';
    const cpNav = document.querySelector('.cp-nav');
+
+   if (role === 'student') {
+     syncUserGradesFromServer();
+   } else {
+     userGradesCache = [];
+     loadedGradesAccountId = '';
+   }
 
    if (cpNav) {
      cpNav.classList.toggle('cp-hidden', isAdmin);
