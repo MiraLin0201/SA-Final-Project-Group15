@@ -380,6 +380,11 @@ def get_courses():
     result = []
     for r in rows:
         item = dict(r)
+        # 通識的開課單位與課號對應的系所、學制分開保留。
+        code = str(item.get("code") or "").strip()
+        item["targetDepartment"] = item["department"]
+        if (item["department"] == "通識教育中心" or "通識" in (item["type"] or "")) and len(code) == 14 and code[:2] in PREFIX_DEPT_MAP:
+            item["targetDepartment"] = map_department(code[:4], "")
         item["schedule"] = json.loads(item.pop("schedule_json") or "[]")
         syllabus_data = json.loads(item.pop("syllabus_json") or "{}")
         grading_data = json.loads(item.pop("grading_json") or "[]")

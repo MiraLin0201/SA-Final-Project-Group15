@@ -117,7 +117,7 @@ async function toggleCourseFavorite(courseId, event) {
 }
 
 function renderFilterControls() {
-  const otherDepts = [...new Set(COURSES_DATA.map(c => c.department))]
+  const otherDepts = [...new Set(COURSES_DATA.flatMap(c => [c.department, c.targetDepartment].filter(Boolean)))]
     .filter(d => d !== '全部課程')
     .sort((a, b) => a.localeCompare(b, 'zh-Hant'));
   const depts = ['全部課程', ...otherDepts];
@@ -229,6 +229,15 @@ function updateAdvancedBadge() {
   }
 }
 
+function courseClassLabel(c) {
+  const code = String(c.code || '').trim();
+  if (code.length !== 14 || !/[1-9]/.test(code[11])) return '';
+  const group = /^[A-Z]$/.test(code[12]) ? code[12] + ' 班' : '';
+  const dept = c.targetDepartment && c.targetDepartment !== c.department
+    ? c.targetDepartment.replace(/[&<>"']/g, '') + ' · ' : '';
+  return `<span class="block text-xs font-normal text-taupeMuted mt-1">${dept}${code[11]} 年級 ${group}</span>`;
+}
+
 function getFilteredCourses() {
   const selectedType = state.selectedType || 'ALL';
   const selectedGrade = state.selectedGrade || 'ALL';
@@ -249,7 +258,7 @@ function getFilteredCourses() {
       if (!matchCode && !matchTitle && !matchTeacher) return false;
     }
 
-    if (state.selectedDept !== '全部課程' && c.department !== state.selectedDept) return false;
+    if (state.selectedDept !== '全部課程' && c.department !== state.selectedDept && c.targetDepartment !== state.selectedDept) return false;
     if (state.selectedLang !== '全部' && c.language !== state.selectedLang) return false;
     if (state.selectedSemester !== 'ALL' && c.semester !== state.selectedSemester) return false;
     if (state.selectedDay !== 'ALL' && !(c.schedule || []).some(s => s.day === Number(state.selectedDay))) return false;
@@ -260,9 +269,11 @@ function getFilteredCourses() {
     }
 
     if (selectedGrade !== 'ALL') {
-      const codeStr = String(c.code || '').trim();
-      const courseGrade = c.grade ? String(c.grade) : (codeStr.length >= 9 ? codeStr[8] : '0');
-      if (courseGrade !== selectedGrade) return false;
+      // 北護 14 碼科目全碼的第 12 碼為開課年級，優先採用明確提供的年級（含 0）。
+      const code = String(c.code ?? '').trim();
+      const grade = String(c.grade ?? '').trim() || (code.length === 14 ? code[11] : '');
+      const isGeneral = c.department === '通識教育中心' || String(c.type || '').includes('通識');
+      if (grade !== selectedGrade && !(selectedGrade === '0' && isGeneral)) return false;
     }
 
     if (selectedCredits !== 'ALL') {
@@ -500,8 +511,12 @@ function renderCourses(keepLimit = false) {
 
   const fullList = getFilteredCourses();
   const list = fullList.slice(0, visibleCourseLimit);
-  document.getElementById('resultCounter').innerHTML = `共收錄 <strong class="font-garamond text-base font-bold">${fullList.length}</strong> 門課程（目前顯示 ${list.length} 門）`;
+  document.getElementById('resultCounter').innerHTML = `符合條件的開課紀錄共 <strong class="font-garamond text-base font-bold">${fullList.length}</strong> 筆（目前顯示 ${list.length} 筆）`;
 
+  if (!fullList.length) {
+    container.innerHTML = '<p class="py-8 text-center text-sm text-taupeMuted">查無符合條件的課程。請確認學期，或放寬系所、年級及課別限制。</p>';
+    return;
+  }
   if (state.viewMode === 'gallery') {
     container.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">${list.map(c => {
       const isSelected = state.selectedCourseIds.includes(c.id);
@@ -530,7 +545,7 @@ function renderCourses(keepLimit = false) {
             </div>
             <div class="p-6 pb-4 space-y-3">
               <div>
-                <h3 class="font-serif font-semibold text-lg group-hover:text-antiqueGold transition-colors">${c.title}</h3>
+                <h3 class="font-serif font-semibold text-lg group-hover:text-antiqueGold transition-colors">${c.title}</h3>${courseClassLabel(c)}
                 <p class="font-garamond italic text-xs text-taupeMuted mt-0.5">${c.subtitle || ''}</p>
               </div>
               <div class="flex items-center justify-between py-2 px-3 rounded-xl bg-champagneCream/70 dark:bg-darkSurface border border-hairline dark:border-darkBorder text-xs">
@@ -586,7 +601,7 @@ function renderCourses(keepLimit = false) {
               return `
                 <tr onclick="openCourseDetail('${c.id}')" class="cursor-pointer hover:bg-champagneCream/40 dark:hover:bg-darkSurface/60">
                   <td class="p-3.5 font-mono font-bold text-antiqueGold">${c.semester} · ${c.code}</td>
-                  <td class="p-3.5 font-serif font-semibold text-sm">${c.title}</td>
+                  <td class="p-3.5 font-serif font-semibold text-sm">${c.title}${courseClassLabel(c)}</td>
                   <td class="p-3.5">${c.instructor}</td>
                   <td class="p-3.5">${formatScheduleText(c.schedule)} · ${c.location}</td>
                   <td class="p-3.5 font-bold">${c.credits.toFixed(1)}</td>
@@ -624,7 +639,7 @@ function exportCourses(format) {
     ? (state.favoriteCourseIds || []).map(id => COURSES_DATA.find(c => String(c.id) === String(id))).filter(Boolean)
     : getFilteredCourses();
   const rows = list.map(c => ({
-    '學期': c.semester, '系所': c.department, '課程代碼': c.code, '課程名稱': c.title,
+    '學期': c.semester, '開課單位': c.department, '對應系所': c.targetDepartment || c.department, '課程代碼': c.code, '課程名稱': c.title,
     '學分': c.credits, '教師': c.instructor, '節次': formatScheduleText(c.schedule), '教室': c.location
   }));
   const ws = XLSX.utils.json_to_sheet(rows);
