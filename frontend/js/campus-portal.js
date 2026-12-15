@@ -22,8 +22,45 @@
  const empty=t=>`<div class="cp-empty">${esc(t)}</div>`;
  const note='<div class="cp-note">原型展示 · 校方 API 尚未接通；所有個人資料、館藏狀態、日期與操作結果皆為本機模擬，不會寫入校方系統。請勿輸入真實帳密或個資。</div>';
  const locked=()=>card('學生個人服務',`<p class="cp-muted mb-4">${state.currentUser?'目前為非學生角色。請登出後切換學生體驗帳號。':'登入學生體驗帳號後，即可查看模擬正式課表、待繳作業、學分及借閱紀錄。'}</p>${act(state.currentUser?'帳號設定／登出':'學生體驗登入','login','',true)}`,'lock-keyhole');
- function setView(v){view=v;document.querySelectorAll('[data-cp-tab]').forEach(b=>{if(b.dataset.cpTab===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('catalogueSection').classList.toggle('cp-hidden',v!=='catalogue');$('cp-original-hero').classList.toggle('cp-hidden',v!=='catalogue');$('cp-root').classList.toggle('cp-hidden',v==='catalogue');render();window.scrollTo({top:0,behavior:'smooth'})}
- function render(){if(!$('cp-root'))return;const d=data();let n=allowed()?notices().filter(x=>!d.read.includes(x.id)).length:0;$('cp-notice-count').textContent=n?' '+n:'';if(view==='catalogue')return;let body=note;body+=({home,learning,library,calendar,services,notifications})[view]?.()||'';$('cp-root').innerHTML=body+'<div class="cp-foot">NTUNHS SMART CAMPUS · 課堂展示原型 · '+`<a href="${links.student}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">校方正式服務入口</a>`+'</div>';if(window.lucide)lucide.createIcons()}
+
+ function setView(v){
+   view=v;
+   document.querySelectorAll('[data-cp-tab]').forEach(b=>{
+     if(b.dataset.cpTab===v)b.setAttribute('aria-current','page');
+     else b.removeAttribute('aria-current');
+   });
+   $('catalogueSection').classList.toggle('cp-hidden',v!=='catalogue');
+   $('cp-original-hero').classList.toggle('cp-hidden',v!=='catalogue');
+   $('cp-root').classList.toggle('cp-hidden',v==='catalogue');
+
+   // 若為教師角色且切回首頁，直接渲染教師授課工作區
+   if(state.currentUser?.role==='teacher' && v==='home'){
+     if(typeof renderTeacherWorkspace==='function') renderTeacherWorkspace();
+     window.scrollTo({top:0,behavior:'smooth'});
+     return;
+   }
+
+   render();
+   window.scrollTo({top:0,behavior:'smooth'});
+ }
+
+ function render(){
+   if(!$('cp-root'))return;
+   if(state.currentUser?.role==='teacher' && view==='home'){
+     if(typeof renderTeacherWorkspace==='function') renderTeacherWorkspace();
+     return;
+   }
+   const d=data();
+   let n=allowed()?notices().filter(x=>!d.read.includes(x.id)).length:0;
+   const noticeBadge = $('cp-notice-count');
+   if(noticeBadge) noticeBadge.textContent=n?' '+n:'';
+   if(view==='catalogue')return;
+   let body=note;
+   body+=({home,learning,library,calendar,services,notifications})[view]?.()||'';
+   $('cp-root').innerHTML=body+'<div class="cp-foot">NTUNHS SMART CAMPUS · 課堂展示原型 · '+`<a href="${links.student}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">校方正式服務入口</a>`+'</div>';
+   if(window.lucide)lucide.createIcons();
+ }
+
  function home(){const d=data(), yes=allowed(), enrolled=formal();let out=heading('MY CAMPUS / 115-1',''+(state.currentUser?'你好，'+esc(state.currentUser.name)+'。':'歡迎來到北護智慧校園'), '課程、學習資源與校園服務，一站整合。 '+today,act('查詢課程','nav','catalogue',true));if(yes){const stats=[['正式修習學分',enrolled.reduce((a,c)=>a+c.credits,0),'learning'],['待繳作業',d.assignments.filter(a=>!a.file).length,'learning'],['借閱書籍',d.loans.length,'library'],['未讀通知',notices().filter(n=>!d.read.includes(n.id)).length,'notifications']];out+=`<div class="cp-grid four">${stats.map(([t,v,p])=>`<button class="cp-card text-left" data-cp="nav" data-arg="${p}"><div class="cp-muted">${t}</div><div class="cp-stat">${v}</div><div class="cp-kicker">查看明細 ↗</div></button>`).join('')}</div><div class="cp-grid">${card('今日正式課程',enrolled.filter(c=>c.schedule.some(s=>s.day===new Date().getDay())).map(c=>row(c.title,formatScheduleText(c.schedule)+'｜'+c.location,act('課程明細','detail',c.id))).join('')||empty('今天沒有示範課程。'),'calendar-days')}${card('近期學習任務',d.assignments.filter(a=>!a.file).map(a=>row(a.title,ct(a.course)+'｜'+a.due,act('查看','assignment',a.id))).join('')||empty('目前沒有待繳作業。'),'clipboard-list')}</div>`}else out+=locked();out+='<div class="cp-grid three" style="margin-top:16px">'+[['learning','graduation-cap','學習中心','iClass 教材、作業與修業進度'],['library','library-big','圖書資源','課程書目、館藏及借閱'],['calendar','calendar-days','校園行事曆','正式課表、待辦與考試'],['services','landmark','校務服務','請假、微學分與教室借用'],['catalogue','search','課程查詢','保留原本課程檢索與評價'],['notifications','bell','通知中心','集中各校內平台消息']].map(([p,i,t,desc])=>`<button class="cp-card cp-quick" data-cp="nav" data-arg="${p}">${icon(i)}<div class="cp-grow"><div class="cp-label">${t}</div><div class="cp-muted">${desc}</div></div>↗</button>`).join('')+'</div>';return out}
  function learning(){let out=heading('LEARNING CENTER','學習中心','整合 iClass 課程與 ePortfolio 學習歷程',link('iClass 官方','iclass')+link('ePortfolio 官方','portfolio'));if(!allowed())return out+locked();const d=data();out+='<div class="cp-pills">'+[['courses','我的課程'],['tasks','作業管理'],['credits','修業進度']].map(([v,t])=>`<button class="cp-btn ${sub===v?'active':''}" data-cp="sub" data-arg="${v}">${t}</button>`).join('')+'</div>';if(sub==='tasks')return out+card('作業清單',d.assignments.map(a=>row(a.title,ct(a.course)+'｜截止 '+a.due+(a.file?'｜已繳交：'+a.file:''),act(a.file?'更新繳交':'模擬繳交','assignment',a.id,!a.file),`<span class="cp-tag ${a.file?'cp-good':'cp-alert'}">${a.file?'已繳交':'待繳交'}</span>`)).join(''),'clipboard-list');if(sub==='credits'){const groups=[['專業必修',48,60],['專業選修',24,36],['通識',18,24],['其他',2,8]];return out+`<div class="cp-grid">${card('修業學分進度（示範規則）','<div class="cp-stat">92 / 128</div><p class="cp-muted">已取得 92 學分，尚缺 36 學分。正式修業規定須依入學年度及系所確認。</p>'+groups.map(([t,x,y])=>`<div class="cp-row"><div class="cp-grow"><div class="cp-label">${t} <span class="cp-muted">${x} / ${y}</span></div><div class="cp-progress"><span style="width:${x/y*100}%"></span></div></div></div>`).join(''),'chart-no-axes-column')}${card('修課建議',source().filter(c=>!formal().some(f=>f.id===c.id)&&!formal().some(f=>isScheduleOverlap(f.schedule,c.schedule))).map(c=>row(c.title,c.type+'｜'+c.credits+' 學分',act('查看','detail',c.id))).join('')||empty('現有示範課程中沒有與正式課表不衝堂的額外課程。可至課程查詢調整預選。'),'lightbulb')}</div>${card('歷年修課紀錄（示範）',row('基礎護理學','114-1｜專業必修｜3 學分｜85 分')+row('人體解剖學','114-1｜專業必修｜3 學分｜88 分')+row('醫療人文','114-2｜通識｜2 學分｜91 分'),'file-text')}`}
  return out+`<div class="cp-grid three">${formal().map(c=>card(esc(c.title),`<div class="cp-kicker">${esc(c.code)} · ${c.credits} CREDITS</div><p class="cp-muted" style="margin:8px 0">${esc(c.instructor)}<br>${esc(formatScheduleText(c.schedule))}<br>${esc(c.location)}</p><div class="cp-actions">${act('教材與公告','materials',c.id,true)}${act('課程明細','detail',c.id)}${act('相關書籍','coursebooks',c.id)}</div>`,'book-open')).join('')}</div>`}
@@ -49,32 +86,51 @@
  const origOpen=openCourseDetail,origRender=renderDrawerTabContent,origUpdate=updateAllUI;
  openCourseDetail=function(id,event,options={}){origOpen(id,event,options);const panel=$('drawerTabPanelContainer');if(!panel)return;const nav=$('drawerTab-reviews')?.parentElement;if(nav&&!$('drawerTab-resources')){const b=document.createElement('button');b.id='drawerTab-resources';b.className='drawer-tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap';b.textContent='參考書籍';b.onclick=()=>selectDrawerTab('resources');nav.append(b);renderDrawerTabContent(course(id),options)}};
  renderDrawerTabContent=function(c,options={}){if(!c)return;if(state.activeDrawerTab!=='resources'){origRender(c,options);const b=$('drawerTab-resources');if(b)b.className='drawer-tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap border-transparent text-taupeMuted';return}if(trendChart){trendChart.destroy();trendChart=null}if(radarChart){radarChart.destroy();radarChart=null}if(gradingDoughnutChart){gradingDoughnutChart.destroy();gradingDoughnutChart=null}document.querySelectorAll('.drawer-tab-btn').forEach(b=>{b.classList.toggle('border-antiqueGold',b.id==='drawerTab-resources');b.classList.toggle('text-antiqueGold',b.id==='drawerTab-resources');b.classList.toggle('border-transparent',b.id!=='drawerTab-resources');b.classList.toggle('text-taupeMuted',b.id!=='drawerTab-resources')});$('drawerTabPanelContainer').innerHTML=`<div class="cp-inline"><div class="cp-note">依教學計畫書目比對示範館藏。實際館藏以校方為準。</div>${bookRows(books().filter(b=>b.course===c.id))}<div style="margin-top:14px">${act('進入圖書資源','coursebooks',c.id,true)}</div></div>`;if(window.lucide)lucide.createIcons()};
-  let lastAdminState = false;
+
+ let lastRoleState = 'guest';
  updateAllUI = function() {
    origUpdate();
-   const isAdmin = state.currentUser?.role === 'admin';
+   const role = state.currentUser?.role || 'guest';
+   const isAdmin = role === 'admin';
+   const isTeacher = role === 'teacher';
    const cpNav = document.querySelector('.cp-nav');
 
-   // 1. 管理者登入時，隱藏所有學生專屬分頁（個人首頁、學習中心、請假等），落實權限隔離
    if (cpNav) {
      cpNav.classList.toggle('cp-hidden', isAdmin);
+     const navInner = cpNav.querySelector('.cp-nav-inner');
+     if (navInner) {
+       if (isTeacher) {
+         navInner.innerHTML = `
+           <button type="button" data-cp-tab="home" aria-current="page"><i data-lucide="presentation"></i>教師授課工作區（大綱與配分）</button>
+           <button type="button" data-cp-tab="catalogue"><i data-lucide="search"></i>全校課程查詢</button>
+         `;
+       } else {
+         navInner.innerHTML = `
+           <button type="button" data-cp-tab="home"><i data-lucide="layout-dashboard"></i>個人首頁</button>
+           <button type="button" data-cp-tab="catalogue"><i data-lucide="search"></i>課程查詢</button>
+           <button type="button" data-cp-tab="learning"><i data-lucide="graduation-cap"></i>學習中心</button>
+           <button type="button" data-cp-tab="library"><i data-lucide="library-big"></i>圖書資源</button>
+           <button type="button" data-cp-tab="calendar"><i data-lucide="calendar-days"></i>校園行事曆</button>
+           <button type="button" data-cp-tab="services"><i data-lucide="landmark"></i>校務服務</button>
+           <button type="button" data-cp-tab="notifications"><i data-lucide="bell"></i>通知中心<span id="cp-notice-count"></span></button>
+         `;
+       }
+       if (window.lucide) lucide.createIcons();
+     }
    }
 
-   // 2. 剛切換成管理者身分時，自動導向課程總覽並開啟「教務處課務管理後台」
-   if (isAdmin && !lastAdminState) {
+   if (isAdmin && lastRoleState !== 'admin') {
      setView('catalogue');
-     if (typeof openAdminModal === 'function') {
-       openAdminModal();
-     } else {
-       openModal('adminModal');
-     }
-     showToast('已進入【教務處課務管理後台】專屬工作區', 'success');
-   } else if (!isAdmin && lastAdminState) {
-     // 登出或切換回學生時，自動恢復學生個人首頁
+     if (typeof openAdminModal === 'function') openAdminModal();
+   } else if (isTeacher) {
+     setView('home');
+   } else if (role !== lastRoleState) {
      setView('home');
    }
-   lastAdminState = isAdmin;
+
+   lastRoleState = role;
    render();
  };
+
  document.addEventListener('DOMContentLoaded', () => { setView('home'); });
 })();

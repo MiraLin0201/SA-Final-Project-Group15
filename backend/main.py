@@ -3,6 +3,7 @@ import json
 import sqlite3
 import time
 from datetime import datetime
+from urllib.parse import unquote
 import xlrd
 import openpyxl
 from flask import Flask, request, jsonify, send_from_directory
@@ -361,6 +362,12 @@ def create_course():
 @app.route("/api/courses/<course_id>", methods=["PUT"])
 def update_course(course_id):
     data = request.get_json(silent=True) or {}
+
+    if "grading" in data and isinstance(data["grading"], list) and len(data["grading"]) > 0:
+        total_pct = sum(float(item.get("percentage", 0)) for item in data["grading"])
+        if abs(total_pct - 100.0) > 0.01:
+            return jsonify({"detail": f"計分比例合計目前為 {total_pct}%，必須等於 100% 才能儲存"}), 400
+
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     c = conn.cursor()
@@ -368,6 +375,18 @@ def update_course(course_id):
     if not row:
         conn.close()
         return jsonify({"detail": "找不到該筆課程"}), 404
+
+    # 教師權限驗證：若請求帶有教師身分，僅允許修改自己開授的課程
+    req_role = str(request.headers.get("X-User-Role", "")).strip()
+    req_name = unquote(str(request.headers.get("X-User-Name", ""))).strip()
+    if req_role == "teacher":
+        clean_teacher = req_name
+        for title_suffix in ("特聘教授", "講座教授", "副教授", "助理教授", "教授", "講師", "老師"):
+            clean_teacher = clean_teacher.replace(title_suffix, "")
+        clean_teacher = clean_teacher.strip()
+        if not clean_teacher or clean_teacher not in str(row["instructor"] or ""):
+            conn.close()
+            return jsonify({"detail": "權限不足：您只能編輯自己開授的課程"}), 403
 
     existing_syllabus = json.loads(row["syllabus_json"] or "{}")
     new_syllabus = {
