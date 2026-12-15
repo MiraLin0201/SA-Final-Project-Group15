@@ -93,6 +93,20 @@ def init_db():
             PRIMARY KEY (account_id, course_id)
         )
     ''')
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS iclass_items (
+            id TEXT PRIMARY KEY,
+            course_id TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            title TEXT NOT NULL,
+            content TEXT,
+            due_date TEXT,
+            weight INTEGER DEFAULT 0,
+            is_pinned INTEGER DEFAULT 0,
+            submissions_json TEXT,
+            created_at TEXT
+        )
+    ''')
 
     # 舊資料庫無痛自動補齊新欄位（若已存在則略過）
     existing_course_cols = [row[1] for row in c.execute("PRAGMA table_info(courses)").fetchall()]
@@ -571,6 +585,7 @@ def delete_course(course_id):
 
     c.execute("DELETE FROM courses WHERE id = ?", (course_id,))
     c.execute("DELETE FROM enrollments WHERE course_id = ?", (course_id,))
+    c.execute("DELETE FROM iclass_items WHERE course_id = ?", (course_id,))
     conn.commit()
     conn.close()
     return jsonify({"status": "deleted", "id": course_id})
@@ -883,6 +898,165 @@ def sync_teachers_from_courses():
     conn.commit()
     conn.close()
     return jsonify({"added": added})
+
+
+# ==================== 互動式 iClass 教學平台 API ====================
+
+@app.route("/api/iclass/<course_id>", methods=["GET"])
+def get_iclass_items(course_id):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute(
+        "SELECT * FROM iclass_items WHERE course_id = ? ORDER BY is_pinned DESC, created_at DESC",
+        (course_id,)
+    ).fetchall()
+    conn.close()
+
+    items = []
+    for r in rows:
+        items.append({
+            "id": r["id"],
+            "courseId": r["course_id"],
+            "kind": r["kind"],
+            "title": r["title"],
+            "content": r["content"] or "",
+            "dueDate": r["due_date"] or "",
+            "weight": r["weight"] or 0,
+            "isPinned": bool(r["is_pinned"]),
+            "submissions": json.loads(r["submissions_json"] or "{}"),
+            "createdAt": r["created_at"] or ""
+        })
+    return jsonify(items)
+
+
+@app.route("/api/iclass/<course_id>", methods=["POST"])
+def create_iclass_item(course_id):
+    data = request.get_json(silent=True) or {}
+    kind = str(data.get("kind", "")).strip()
+    title = str(data.get("title", "")).strip()
+    if kind not in ("announcement", "material", "assignment") or not title:
+        return jsonify({"detail": "請填寫完整的項目類型與標題"}), 400
+
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    course_row = c.execute("SELECT instructor FROM courses WHERE id = ?", (course_id,)).fetchone()
+    if not course_row:
+        conn.close()
+        return jsonify({"detail": "找不到指定課程"}), 404
+
+    req_role = str(request.headers.get("X-User-Role", "")).strip()
+    req_name = unquote(str(request.headers.get("X-User-Name", ""))).strip()
+    if not is_teacher_course_owner(req_role, req_name, course_row["instructor"]):
+        conn.close()
+        return jsonify({"detail": "權限不足：僅該課程授課教師可發布內容"}), 403
+
+    item_id = f"ic_{int(time.time() * 1000)}"
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    c.execute('''
+        INSERT INTO iclass_items (id, course_id, kind, title, content, due_date, weight, is_pinned, submissions_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ''', (
+        item_id,
+        course_id,
+        kind,
+        title,
+        str(data.get("content", "")).strip(),
+        str(data.get("dueDate", "")).strip(),
+        int(data.get("weight", 0) or 0),
+        1 if data.get("isPinned") else 0,
+        json.dumps({}, ensure_ascii=False),
+        now_str
+    ))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "created", "id": item_id}), 201
+
+
+@app.route("/api/iclass/items/<item_id>", methods=["DELETE"])
+def delete_iclass_item(item_id):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("DELETE FROM iclass_items WHERE id = ?", (item_id,))
+    deleted = c.rowcount
+    conn.commit()
+    conn.close()
+    if deleted == 0:
+        return jsonify({"detail": "找不到該項目"}), 404
+    return jsonify({"status": "deleted", "id": item_id})
+
+
+@app.route("/api/iclass/assignments/<item_id>/submit", methods=["POST"])
+def submit_iclass_assignment(item_id):
+    data = request.get_json(silent=True) or {}
+    account_id = str(data.get("accountId", "")).strip()
+    student_name = str(data.get("studentName", "")).strip()
+    file_name = str(data.get("fileName", "")).strip()
+    note = str(data.get("note", "")).strip()
+
+    if not account_id or not file_name:
+        return jsonify({"detail": "請登入學生帳號並選擇作業檔案"}), 400
+
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    row = c.execute("SELECT submissions_json FROM iclass_items WHERE id = ? AND kind = 'assignment'", (item_id,)).fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"detail": "找不到該作業項目"}), 404
+
+    subs = json.loads(row["submissions_json"] or "{}")
+    existing = subs.get(account_id, {})
+    subs[account_id] = {
+        "accountId": account_id,
+        "studentName": student_name or account_id,
+        "fileName": file_name,
+        "note": note,
+        "submittedAt": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "score": existing.get("score"),
+        "feedback": existing.get("feedback", "")
+    }
+    c.execute("UPDATE iclass_items SET submissions_json = ? WHERE id = ?", (json.dumps(subs, ensure_ascii=False), item_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "submitted", "submission": subs[account_id]})
+
+
+@app.route("/api/iclass/assignments/<item_id>/grade", methods=["PUT"])
+def grade_iclass_assignment(item_id):
+    data = request.get_json(silent=True) or {}
+    account_id = str(data.get("accountId", "")).strip()
+    score = data.get("score")
+    feedback = str(data.get("feedback", "")).strip()
+
+    if not account_id or score is None:
+        return jsonify({"detail": "請指定學生與分數"}), 400
+
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    row = c.execute("SELECT submissions_json FROM iclass_items WHERE id = ? AND kind = 'assignment'", (item_id,)).fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"detail": "找不到該作業項目"}), 404
+
+    subs = json.loads(row["submissions_json"] or "{}")
+    if account_id not in subs:
+        subs[account_id] = {
+            "accountId": account_id,
+            "studentName": str(data.get("studentName", account_id)),
+            "fileName": "未繳交（教師直接登分）",
+            "note": "",
+            "submittedAt": "-"
+        }
+    subs[account_id]["score"] = float(score)
+    subs[account_id]["feedback"] = feedback
+    subs[account_id]["gradedAt"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    c.execute("UPDATE iclass_items SET submissions_json = ? WHERE id = ?", (json.dumps(subs, ensure_ascii=False), item_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "graded", "submission": subs[account_id]})
 
 
 # ==================== 頁面路由 ====================

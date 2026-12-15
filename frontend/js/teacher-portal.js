@@ -93,7 +93,7 @@ function renderTeacherWorkspace() {
     <section class="cp-card">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h3 style="margin:0"><i data-lucide="book-open-check"></i> 我的授課課程與教學計畫管理</h3>
-        <span class="cp-muted">僅限授課教師本人編輯或管理所屬課程大綱與評分比例</span>
+        <span class="cp-muted">僅限授課教師本人編輯或管理所屬課程大綱、評分比例與 iClass 互動教室</span>
       </div>
 
       ${myCourses.length === 0 ? `
@@ -138,6 +138,9 @@ function renderTeacherWorkspace() {
                 <div class="cp-actions shrink-0">
                   <button type="button" class="cp-btn" onclick="openCourseDetail('${c.id}')">
                     <i data-lucide="eye"></i> 預覽學生視角
+                  </button>
+                  <button type="button" class="cp-btn" onclick="openInteractiveIclass('${c.id}')">
+                    <i data-lucide="message-square-plus"></i> iClass 互動教室
                   </button>
                   <button type="button" class="cp-btn primary" onclick="openTeacherSyllabusEditor('${c.id}')">
                     <i data-lucide="file-pen-line"></i> 編輯大綱與計分方式
@@ -564,7 +567,7 @@ async function saveTeacherSyllabus() {
   }
 }
 
-// 刪除教師本人開授的課程（同步移除資料庫課程與選課關聯）
+// 刪除教師本人開授的課程（同步移除資料庫課程、選課關聯與 iClass 項目）
 async function deleteTeacherOwnCourse(courseId) {
   const course = COURSES_DATA.find(c => c.id === courseId);
   if (!course || !isCourseOwnedByCurrentTeacher(course)) {
