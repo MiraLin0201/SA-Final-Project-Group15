@@ -93,7 +93,7 @@ function renderTeacherWorkspace() {
     <section class="cp-card">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h3 style="margin:0"><i data-lucide="book-open-check"></i> 我的授課課程與教學計畫管理</h3>
-        <span class="cp-muted">僅限授課教師本人編輯所屬課程大綱與評分比例</span>
+        <span class="cp-muted">僅限授課教師本人編輯或管理所屬課程大綱、評分比例與 iClass 互動教室</span>
       </div>
 
       ${myCourses.length === 0 ? `
@@ -139,8 +139,14 @@ function renderTeacherWorkspace() {
                   <button type="button" class="cp-btn" onclick="openCourseDetail('${c.id}')">
                     <i data-lucide="eye"></i> 預覽學生視角
                   </button>
+                  <button type="button" class="cp-btn" onclick="openInteractiveIclass('${c.id}')">
+                    <i data-lucide="message-square-plus"></i> iClass 互動教室
+                  </button>
                   <button type="button" class="cp-btn primary" onclick="openTeacherSyllabusEditor('${c.id}')">
                     <i data-lucide="file-pen-line"></i> 編輯大綱與計分方式
+                  </button>
+                  <button type="button" class="cp-btn text-burgundyAlert border-burgundyAlert/40 hover:bg-burgundyAlert/10" onclick="deleteTeacherOwnCourse('${c.id}')">
+                    <i data-lucide="trash-2"></i> 刪除課程
                   </button>
                 </div>
               </div>
@@ -187,6 +193,9 @@ function renderTeacherWorkspace() {
           </div>
           <button type="button" onclick="closeTeacherCreateCourseModal()" class="p-1 text-taupeMuted"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
+        <p class="text-[11px] text-taupeMuted bg-champagneCream/60 dark:bg-darkSurface px-3 py-2 rounded-lg">
+          校務規範說明：正式學期開課須經系所與教務處課程委員會核備；本專題展示環境支援教師即時建立並維護本人課程。
+        </p>
         <form onsubmit="submitTeacherNewCourse(event)" class="space-y-3">
           <div class="grid grid-cols-2 gap-3">
             <div>
@@ -229,7 +238,7 @@ function renderTeacherWorkspace() {
             </div>
           </div>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-antiqueGold hover:bg-antiqueGoldDark text-white font-semibold">
-            建立課程並進入大綱編輯
+            建立課程並同步寫入資料庫
           </button>
         </form>
       </div>
@@ -555,5 +564,37 @@ async function saveTeacherSyllabus() {
       saveBtn.disabled = false;
       saveBtn.textContent = '儲存並同步至全校課表';
     }
+  }
+}
+
+// 刪除教師本人開授的課程（同步移除資料庫課程、選課關聯與 iClass 項目）
+async function deleteTeacherOwnCourse(courseId) {
+  const course = COURSES_DATA.find(c => c.id === courseId);
+  if (!course || !isCourseOwnedByCurrentTeacher(course)) {
+    showToast('權限不足：只能刪除自己開授的課程', 'error');
+    return;
+  }
+  if (!confirm(`確定要刪除課程「${course.code} ${course.title}」嗎？\n（正式流程需經系課委會核備；Demo 模式下將立即自資料庫移除）`)) {
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/courses/${encodeURIComponent(courseId)}`, {
+      method: 'DELETE',
+      headers: {
+        'X-User-Role': state.currentUser?.role || '',
+        'X-User-Name': encodeURIComponent(state.currentUser?.name || '')
+      }
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '刪除失敗');
+
+    COURSES_DATA = COURSES_DATA.filter(c => c.id !== courseId);
+    state.selectedCourseIds = state.selectedCourseIds.filter(id => id !== courseId);
+    renderTeacherWorkspace();
+    if (typeof renderCourses === 'function') renderCourses();
+    showToast(`已刪除課程「${course.title}」`, 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
   }
 }
