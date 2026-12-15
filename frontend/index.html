@@ -95,6 +95,16 @@
           </button>
 
           <button
+            onclick="openFavoritesSection()"
+            class="group inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-full bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder hover:border-antiqueGold text-espresso dark:text-champagneCream text-xs sm:text-sm font-medium transition-all"
+            title="檢視我的收藏課程"
+          >
+            <i data-lucide="bookmark" class="w-3.5 h-3.5 text-antiqueGold"></i>
+            <span class="hidden sm:inline">我的收藏</span>
+            <span id="favoriteBadgeCount" class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full bg-champagneCream dark:bg-darkSurface border border-antiqueGold/40 text-antiqueGold text-[11px] font-garamond font-bold">0</span>
+          </button>
+
+          <button
             onclick="openTimetableDrawer()"
             class="group inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-full bg-espresso dark:bg-darkSurface border border-transparent dark:border-darkBorder hover:bg-antiqueGold text-white text-xs sm:text-sm font-medium transition-all"
           >
@@ -200,6 +210,15 @@
         </div>
 
         <div class="flex items-center justify-between sm:justify-end gap-4 pt-3 lg:pt-0 border-t lg:border-t-0 border-hairline dark:border-darkBorder">
+          <div class="inline-flex p-1 rounded-xl bg-champagneCream/80 dark:bg-darkBg border border-hairline dark:border-darkBorder">
+            <button id="tabAllCoursesBtn" onclick="switchCatalogueTab('all')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-espresso dark:bg-antiqueGold text-white">
+              <i data-lucide="book-open" class="w-3.5 h-3.5"></i><span>全部課程</span>
+            </button>
+            <button id="tabFavoritesBtn" onclick="switchCatalogueTab('favorites')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-taupeMuted">
+              <i data-lucide="bookmark" class="w-3.5 h-3.5"></i><span>我的收藏課程</span>
+              <span id="tabFavCount" class="px-1.5 py-0.2 rounded-full bg-antiqueGold/20 text-antiqueGold text-[10px] font-bold">0</span>
+            </button>
+          </div>
           <span id="resultCounter" class="text-xs text-taupeMuted"></span>
           <div class="inline-flex p-1 rounded-xl bg-champagneCream/80 dark:bg-darkBg border border-hairline dark:border-darkBorder">
             <button id="viewGalleryBtn" onclick="switchViewMode('gallery')" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all bg-espresso dark:bg-antiqueGold text-white">

@@ -1,319 +1,5 @@
-function bindSearch() {
-  const input = document.getElementById('searchInput');
-  if (!input) return;
-  input.addEventListener('input', e => {
-    state.searchQuery = e.target.value.trim();
-    document.getElementById('clearSearchBtn').classList.toggle('hidden', !state.searchQuery);
-    renderCourses();
-  });
-}
-
-function clearSearch() {
-  document.getElementById('searchInput').value = '';
-  state.searchQuery = '';
-  document.getElementById('clearSearchBtn').classList.add('hidden');
-  renderCourses();
-}
-
-function renderFilterControls() {
-  const otherDepts = [...new Set(COURSES_DATA.map(c => c.department))]
-    .filter(d => d !== '全部課程')
-    .sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-  const depts = ['全部課程', ...otherDepts];
-
-  const deptSelect = document.getElementById('deptFilterSelect');
-  if (deptSelect) {
-    deptSelect.innerHTML = depts.map(d =>
-      `<option value="${d}" ${state.selectedDept === d ? 'selected' : ''}>${d === '全部課程' ? '全部系所 (全校)' : d}</option>`
-    ).join('');
-  }
-
-  const dbSemesters = [...new Set(COURSES_DATA.map(c => c.semester))].sort().reverse();
-  const semSelect = document.getElementById('semesterFilterSelect');
-  if (semSelect && dbSemesters.length > 0) {
-    semSelect.innerHTML = `<option value="ALL">全部學期</option>` + dbSemesters.map(s =>
-      `<option value="${s}" ${state.selectedSemester === s ? 'selected' : ''}>${s} 學期</option>`
-    ).join('');
-  }
-
-  const langGroup = document.getElementById('langFilterGroup');
-  if (langGroup) {
-    langGroup.innerHTML = LANGUAGES.map(lang => `
-      <button onclick="selectLang('${lang}')" class="px-2.5 py-1 rounded-md text-xs transition-all ${
-        state.selectedLang === lang
-          ? 'bg-white dark:bg-darkCard text-espresso dark:text-champagneCream font-semibold border border-hairline dark:border-darkBorder'
-          : 'text-taupeMuted'
-      }">${lang}</button>
-    `).join('');
-  }
-}
-
-function selectDept(d) { state.selectedDept = d; renderFilterControls(); renderCourses(); }
-function selectLang(l) { state.selectedLang = l; renderFilterControls(); renderCourses(); }
-function updateSemesterFilter(v) { state.selectedSemester = v; renderCourses(); }
-function updateDayFilter(v) { state.selectedDay = v; renderCourses(); }
-function toggleOnlyAvailable(v) { state.onlyAvailable = v; renderCourses(); }
-
-function switchViewMode(m) {
-  state.viewMode = m;
-  document.getElementById('viewGalleryBtn').className = m === 'gallery'
-    ? 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-espresso dark:bg-antiqueGold text-white'
-    : 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-taupeMuted';
-  document.getElementById('viewLedgerBtn').className = m === 'ledger'
-    ? 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-espresso dark:bg-antiqueGold text-white'
-    : 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-taupeMuted';
-  renderCourses();
-}
-
-function resetAllFilters() {
-  state.searchQuery = '';
-  state.selectedDept = '全部課程';
-  state.selectedLang = '全部';
-  state.selectedSemester = 'ALL';
-  state.selectedDay = 'ALL';
-  state.onlyAvailable = false;
-  state.selectedType = 'ALL';
-  state.selectedGrade = 'ALL';
-  state.selectedCredits = 'ALL';
-  state.selectedPeriod = 'ALL';
-  state.hideConflicts = false;
-
-  document.getElementById('searchInput').value = '';
-  document.getElementById('semesterFilterSelect').value = 'ALL';
-  document.getElementById('dayFilterSelect').value = 'ALL';
-  document.getElementById('onlyAvailableCheckbox').checked = false;
-  document.getElementById('typeFilterSelect').value = 'ALL';
-  const gradeFilterEl = document.getElementById('gradeFilterSelect');
-  if (gradeFilterEl) gradeFilterEl.value = 'ALL';
-  document.getElementById('creditsFilterSelect').value = 'ALL';
-  document.getElementById('periodFilterSelect').value = 'ALL';
-  document.getElementById('hideConflictCheckbox').checked = false;
-
-  updateAdvancedBadge();
-  renderFilterControls();
-  renderCourses();
-}
-
-function toggleAdvancedFilters() {
-  const panel = document.getElementById('advancedFilterPanel');
-  const chevron = document.getElementById('advancedChevron');
-  const isHidden = panel.classList.contains('hidden');
-  panel.classList.toggle('hidden');
-  if (chevron) {
-    chevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
-  }
-}
-
-function updateAdvancedFilter(key, value) {
-  state[key] = value;
-  updateAdvancedBadge();
-  renderCourses();
-}
-
-function updateAdvancedBadge() {
-  let count = 0;
-  if (state.selectedType && state.selectedType !== 'ALL') count++;
-  if (state.selectedGrade && state.selectedGrade !== 'ALL') count++;
-  if (state.selectedCredits && state.selectedCredits !== 'ALL') count++;
-  if (state.selectedPeriod && state.selectedPeriod !== 'ALL') count++;
-  if (state.hideConflicts) count++;
-
-  const badge = document.getElementById('advancedFilterBadge');
-  if (!badge) return;
-  if (count > 0) {
-    badge.textContent = count;
-    badge.classList.remove('hidden');
-  } else {
-    badge.classList.add('hidden');
-  }
-}
-
-function getFilteredCourses() {
-  const selectedType = state.selectedType || 'ALL';
-  const selectedGrade = state.selectedGrade || 'ALL';
-  const selectedCredits = state.selectedCredits || 'ALL';
-  const selectedPeriod = state.selectedPeriod || 'ALL';
-  const hideConflicts = Boolean(state.hideConflicts);
-
-  const selectedCourses = hideConflicts
-    ? state.selectedCourseIds.map(id => COURSES_DATA.find(item => item.id === id)).filter(Boolean)
-    : [];
-
-  return COURSES_DATA.filter(c => {
-    if (state.searchQuery) {
-      const q = state.searchQuery.toLowerCase();
-      const matchCode = (c.code || '').toLowerCase().includes(q);
-      const matchTitle = (c.title || '').toLowerCase().includes(q);
-      const matchTeacher = (c.instructor || '').toLowerCase().includes(q);
-      if (!matchCode && !matchTitle && !matchTeacher) return false;
-    }
-
-    if (state.selectedDept !== '全部課程' && c.department !== state.selectedDept) return false;
-    if (state.selectedLang !== '全部' && c.language !== state.selectedLang) return false;
-    if (state.selectedSemester !== 'ALL' && c.semester !== state.selectedSemester) return false;
-    if (state.selectedDay !== 'ALL' && !(c.schedule || []).some(s => s.day === Number(state.selectedDay))) return false;
-    if (state.onlyAvailable && (c.status === 'cancelled' || c.enrolled >= c.capacity)) return false;
-
-    if (selectedType !== 'ALL') {
-      if (!(c.type || '').includes(selectedType)) return false;
-    }
-
-    if (selectedGrade !== 'ALL') {
-      const codeStr = String(c.code || '').trim();
-      const courseGrade = c.grade ? String(c.grade) : (codeStr.length >= 9 ? codeStr[8] : '0');
-      if (courseGrade !== selectedGrade) return false;
-    }
-
-    if (selectedCredits !== 'ALL') {
-      const cred = Number(c.credits || 0);
-      if (selectedCredits === '3+') {
-        if (cred < 3) return false;
-      } else if (cred !== Number(selectedCredits)) {
-        return false;
-      }
-    }
-
-    if (selectedPeriod !== 'ALL') {
-      const targetPeriod = Number(selectedPeriod);
-      const schedules = c.schedule || [];
-      const matchPeriod = schedules.some(s => {
-        if (state.selectedDay !== 'ALL' && Number(s.day) !== Number(state.selectedDay)) {
-          return false;
-        }
-        const periods = Array.isArray(s.periods) ? s.periods.map(Number) : [Number(s.period)];
-        return periods.includes(targetPeriod);
-      });
-      if (!matchPeriod) return false;
-    }
-
-    if (hideConflicts && selectedCourses.length > 0) {
-      if (state.selectedCourseIds.includes(c.id)) return false;
-      const hasConflict = selectedCourses.some(existing => isScheduleOverlap(c.schedule, existing.schedule));
-      if (hasConflict) return false;
-    }
-
-    return true;
-  });
-}
-
-function renderCourses() {
-  const container = document.getElementById('courseCatalogueContainer');
-  if (!container) return;
-  const list = getFilteredCourses();
-  document.getElementById('resultCounter').innerHTML = `共收錄 <strong class="font-garamond text-base font-bold">${list.length}</strong> 門課程`;
-
-  if (state.viewMode === 'gallery') {
-    container.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">${list.map(c => {
-      const isSelected = state.selectedCourseIds.includes(c.id);
-      const remaining = c.capacity - c.enrolled;
-      const isCancelled = c.status === 'cancelled';
-      const avgScore = c.reviews.length ? (c.reviews.reduce((s, r) => s + r.rating, 0) / c.reviews.length).toFixed(1) : 'NEW';
-      return `
-        <article onclick="openCourseDetail('${c.id}')" class="estate-double-frame cursor-pointer bg-white dark:bg-darkCard rounded-2xl border ${isSelected ? 'border-botanicalSage' : 'border-antiqueGold/35'} overflow-hidden flex flex-col justify-between shadow-estate group">
-          <div>
-            <div class="relative h-40 overflow-hidden bg-gradient-to-br from-[#D8C8AE] to-[#A68A5B]">
-              <img src="${c.image || ''}" alt="${c.title}" onerror="this.style.display='none'" class="estate-img-zoom w-full h-full object-cover" />
-              <div class="absolute inset-0 bg-gradient-to-t from-espresso/65 via-espresso/15 to-transparent"></div>
-              <div class="absolute top-3 left-3.5 flex items-center gap-1.5">
-                <span class="px-2.5 py-0.5 rounded bg-estateIvory/95 border border-antiqueGold/50 font-garamond font-bold text-xs text-espresso">${c.semester} · ${c.code}</span>
-              </div>
-              <div class="absolute top-3 right-3.5">
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${isCancelled ? 'bg-burgundyAlert text-white' : 'bg-botanicalSage text-white'}">
-                  ${isCancelled ? '已停開' : `★ ${avgScore} (${c.reviews.length})`}
-                </span>
-              </div>
-              <div class="absolute bottom-2.5 left-4 right-4 flex justify-between text-[11px] text-estateIvory">
-                <span>${c.department}</span>
-                <span class="font-garamond italic text-antiqueGoldLight">${c.language}</span>
-              </div>
-            </div>
-            <div class="p-6 pb-4 space-y-3">
-              <div>
-                <h3 class="font-serif font-semibold text-lg group-hover:text-antiqueGold transition-colors">${c.title}</h3>
-                <p class="font-garamond italic text-xs text-taupeMuted mt-0.5">${c.subtitle || ''}</p>
-              </div>
-              <div class="flex items-center justify-between py-2 px-3 rounded-xl bg-champagneCream/70 dark:bg-darkSurface border border-hairline dark:border-darkBorder text-xs">
-                <span class="font-medium">${c.instructor}</span>
-                <span class="font-garamond font-bold text-base text-antiqueGold">${c.credits.toFixed(1)} 學分</span>
-              </div>
-              <p class="text-xs text-taupeMuted line-clamp-2 font-light">${c.summary}</p>
-            </div>
-          </div>
-          <div class="px-6 pb-6 pt-2 space-y-3 text-xs">
-            <div class="pt-3 border-t border-hairline dark:border-darkBorder flex justify-between">
-              <span class="font-medium">${formatScheduleText(c.schedule)}</span>
-              <span class="text-taupeMuted">${c.location}</span>
-            </div>
-            <div class="flex justify-between text-[11px] text-taupeMuted">
-              <span>已登記 ${c.enrolled} / ${c.capacity} 席</span>
-              <span>餘額 ${Math.max(0, remaining)} 席</span>
-            </div>
-            <div class="flex gap-2 relative z-10">
-              <button onclick="openCourseDetail('${c.id}', event)" class="px-3.5 py-2 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold font-medium">大綱與評價</button>
-              <button onclick="toggleCourseSelection('${c.id}', event)" ${isCancelled || (remaining <= 0 && !isSelected) ? 'disabled' : ''} class="flex-1 py-2 rounded-lg font-medium text-white ${isSelected ? 'bg-botanicalSage' : isCancelled || remaining <= 0 ? 'bg-taupeMuted/40 cursor-not-allowed' : 'bg-antiqueGold hover:bg-antiqueGoldDark'}">
-                ${isSelected ? '✓ 已在課表（移出）' : isCancelled ? '已停開' : remaining <= 0 ? '名額已滿' : '+ 加入預選'}
-              </button>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join('')}</div>`;
-  } else {
-    container.innerHTML = `
-      <div class="bg-white dark:bg-darkCard rounded-2xl border border-hairline dark:border-darkBorder overflow-x-auto shadow-estate">
-        <table class="w-full text-left text-xs">
-          <thead class="bg-champagneCream/80 dark:bg-darkSurface border-b border-hairline dark:border-darkBorder text-taupeMuted">
-            <tr><th class="p-3.5">學期/代碼</th><th class="p-3.5">課程名稱</th><th class="p-3.5">教師</th><th class="p-3.5">時段與教室</th><th class="p-3.5">學分</th><th class="p-3.5">評分</th><th class="p-3.5 text-right">操作</th></tr>
-          </thead>
-          <tbody class="divide-y divide-hairline dark:divide-darkBorder">
-            ${list.map(c => {
-              const isSelected = state.selectedCourseIds.includes(c.id);
-              const avgScore = c.reviews.length ? (c.reviews.reduce((s, r) => s + r.rating, 0) / c.reviews.length).toFixed(1) : '-';
-              return `
-                <tr onclick="openCourseDetail('${c.id}')" class="cursor-pointer hover:bg-champagneCream/40 dark:hover:bg-darkSurface/60">
-                  <td class="p-3.5 font-mono font-bold text-antiqueGold">${c.semester} · ${c.code}</td>
-                  <td class="p-3.5 font-serif font-semibold text-sm">${c.title}</td>
-                  <td class="p-3.5">${c.instructor}</td>
-                  <td class="p-3.5">${formatScheduleText(c.schedule)} · ${c.location}</td>
-                  <td class="p-3.5 font-bold">${c.credits.toFixed(1)}</td>
-                  <td class="p-3.5">★ ${avgScore}</td>
-                  <td class="p-3.5 text-right">
-                    <button onclick="toggleCourseSelection('${c.id}', event)" class="px-3.5 py-1.5 rounded-lg bg-antiqueGold text-white">${isSelected ? '✓ 已選' : '+ 加入'}</button>
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
-    `;
-  }
-  if (window.lucide) lucide.createIcons();
-}
-
-function exportCourses(format) {
-  const list = getFilteredCourses();
-  const rows = list.map(c => ({
-    '學期': c.semester, '系所': c.department, '課程代碼': c.code, '課程名稱': c.title,
-    '學分': c.credits, '教師': c.instructor, '節次': formatScheduleText(c.schedule), '教室': c.location
-  }));
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, '課程查詢結果');
-
-  if (format === 'csv') {
-    const csv = '\uFEFF' + XLSX.utils.sheet_to_csv(ws);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'NTUNHS_Courses.csv';
-    a.click();
-  } else {
-    XLSX.writeFile(wb, 'NTUNHS_Courses.xlsx');
-  }
-  showToast(`已匯出 ${list.length} 筆課程為 .${format.toUpperCase()}`, 'success');
-}
 let visibleCourseLimit = 24;
+let lastSyncedFavUserId = null;
 
 function bindSearch() {
   const input = document.getElementById('searchInput');
@@ -330,6 +16,104 @@ function clearSearch() {
   state.searchQuery = '';
   document.getElementById('clearSearchBtn').classList.add('hidden');
   renderCourses();
+}
+
+function updateFavoriteBadges() {
+  const count = (state.favoriteCourseIds || []).length;
+  const headerBadge = document.getElementById('favoriteBadgeCount');
+  const tabBadge = document.getElementById('tabFavCount');
+  if (headerBadge) headerBadge.textContent = count;
+  if (tabBadge) tabBadge.textContent = count;
+}
+
+async function ensureFavoritesSynced() {
+  const currentId = state.currentUser ? state.currentUser.accountId : null;
+  if (currentId === lastSyncedFavUserId) {
+    updateFavoriteBadges();
+    return;
+  }
+  lastSyncedFavUserId = currentId;
+  await syncFavoritesFromBackend(currentId);
+  updateFavoriteBadges();
+}
+
+function switchCatalogueTab(tab) {
+  state.activeCatalogueTab = tab;
+  const allBtn = document.getElementById('tabAllCoursesBtn');
+  const favBtn = document.getElementById('tabFavoritesBtn');
+  if (allBtn) {
+    allBtn.className = tab === 'all'
+      ? 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-espresso dark:bg-antiqueGold text-white'
+      : 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-taupeMuted';
+  }
+  if (favBtn) {
+    favBtn.className = tab === 'favorites'
+      ? 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-espresso dark:bg-antiqueGold text-white'
+      : 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-taupeMuted';
+  }
+  renderCourses();
+}
+
+function openFavoritesSection() {
+  if (typeof switchCampusTab === 'function') {
+    switchCampusTab('catalogue');
+  }
+  switchCatalogueTab('favorites');
+  const section = document.getElementById('catalogueSection');
+  if (section) {
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+async function toggleCourseFavorite(courseId, event) {
+  if (event) event.stopPropagation();
+
+  if (!state.currentUser || !state.currentUser.accountId) {
+    showToast('請先登入 ePortfolio 帳號，即可將收藏課程同步儲存至雲端資料庫', 'error');
+    if (typeof openModal === 'function') {
+      openModal('loginModal');
+      if (typeof generateCaptcha === 'function') generateCaptcha();
+    }
+    return;
+  }
+
+  const accountId = state.currentUser.accountId;
+  const cid = String(courseId);
+  const prevList = [...(state.favoriteCourseIds || [])];
+  const exists = prevList.includes(cid);
+
+  // 樂觀更新畫面，提供即時回饋
+  state.favoriteCourseIds = exists
+    ? prevList.filter(id => id !== cid)
+    : [cid, ...prevList];
+  updateFavoriteBadges();
+  renderCourses(true);
+
+  try {
+    const res = await fetch(
+      `/api/users/${encodeURIComponent(accountId)}/favorites/${encodeURIComponent(cid)}`,
+      { method: 'POST' }
+    );
+    if (!res.ok) throw new Error('API 回應失敗');
+    const data = await res.json();
+    if (Array.isArray(data.courseIds)) {
+      state.favoriteCourseIds = data.courseIds.map(String);
+    }
+    updateFavoriteBadges();
+    renderCourses(true);
+    const course = COURSES_DATA.find(c => String(c.id) === cid);
+    const title = course ? course.title : cid;
+    showToast(
+      data.favorited ? `已收藏「${title}」` : `已取消收藏「${title}」`,
+      data.favorited ? 'success' : 'info'
+    );
+  } catch (err) {
+    console.error('切換收藏狀態失敗:', err);
+    state.favoriteCourseIds = prevList;
+    updateFavoriteBadges();
+    renderCourses(true);
+    showToast('收藏狀態儲存失敗，請確認後端伺服器是否啟動', 'error');
+  }
 }
 
 function renderFilterControls() {
@@ -518,9 +302,200 @@ function loadMoreCourses() {
   renderCourses(true);
 }
 
+function renderMyFavoritesView(container) {
+  const favIds = state.favoriteCourseIds || [];
+  const favCourses = favIds
+    .map(id => COURSES_DATA.find(c => String(c.id) === String(id)))
+    .filter(Boolean);
+
+  document.getElementById('resultCounter').innerHTML =
+    `我的收藏共 <strong class="font-garamond text-base font-bold">${favCourses.length}</strong> 門課程`;
+
+  if (!state.currentUser) {
+    container.innerHTML = `
+      <div class="bg-white dark:bg-darkCard rounded-2xl border border-antiqueGold/40 p-10 text-center space-y-4 shadow-sm">
+        <div class="w-12 h-12 rounded-full bg-champagneCream dark:bg-darkSurface border border-antiqueGold/40 mx-auto flex items-center justify-center text-antiqueGold">
+          <i data-lucide="user-check" class="w-6 h-6"></i>
+        </div>
+        <h3 class="font-serif text-xl font-semibold">請先登入 ePortfolio 帳號</h3>
+        <p class="text-xs sm:text-sm text-taupeMuted max-w-md mx-auto">
+          登入後即可檢視與管理儲存在雲端資料庫的個人「我的收藏課程」清單。
+        </p>
+        <div class="pt-2 flex justify-center gap-3">
+          <button onclick="openModal('loginModal'); if(typeof generateCaptcha==='function') generateCaptcha();" class="px-5 py-2.5 rounded-full bg-antiqueGold hover:bg-antiqueGoldDark text-white text-xs font-semibold transition-colors">
+            立即登入帳號
+          </button>
+          <button onclick="switchCatalogueTab('all')" class="px-5 py-2.5 rounded-full border border-hairline dark:border-darkBorder hover:border-antiqueGold text-xs font-medium">
+            返回瀏覽全部課程
+          </button>
+        </div>
+      </div>
+    `;
+    if (window.lucide) lucide.createIcons({ root: container });
+    return;
+  }
+
+  if (favCourses.length === 0) {
+    container.innerHTML = `
+      <div class="bg-white dark:bg-darkCard rounded-2xl border border-hairline dark:border-darkBorder p-10 text-center space-y-4 shadow-sm">
+        <div class="w-12 h-12 rounded-full bg-champagneCream dark:bg-darkSurface border border-antiqueGold/40 mx-auto flex items-center justify-center text-antiqueGold">
+          <i data-lucide="bookmark" class="w-6 h-6"></i>
+        </div>
+        <h3 class="font-serif text-xl font-semibold">尚未收藏任何課程</h3>
+        <p class="text-xs sm:text-sm text-taupeMuted max-w-md mx-auto">
+          在課程查詢結果中點擊「收藏課程」，即可在此集中檢視課程時間、授課教師與完整教學計畫。
+        </p>
+        <div class="pt-2">
+          <button onclick="switchCatalogueTab('all')" class="px-5 py-2.5 rounded-full bg-antiqueGold hover:bg-antiqueGoldDark text-white text-xs font-semibold transition-colors">
+            前往課程查詢列表
+          </button>
+        </div>
+      </div>
+    `;
+    if (window.lucide) lucide.createIcons({ root: container });
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-champagneCream/70 dark:bg-darkCard border border-antiqueGold/30 text-xs">
+        <div class="flex items-center gap-2">
+          <i data-lucide="bookmark-check" class="w-4 h-4 text-antiqueGold"></i>
+          <span>已為 <strong>${state.currentUser.name}</strong>（${state.currentUser.accountId}）載入 ${favCourses.length} 門收藏課程</span>
+        </div>
+        <button onclick="switchCatalogueTab('all')" class="text-antiqueGold hover:underline font-medium">
+          ← 返回全部課程查詢
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        ${favCourses.map(c => {
+          const isSelected = state.selectedCourseIds.includes(c.id);
+          const remaining = c.capacity - c.enrolled;
+          const isCancelled = c.status === 'cancelled';
+          const objectives = Array.isArray(c.objectives) ? c.objectives : [];
+          const weeklyPlan = Array.isArray(c.weeklyPlan) ? c.weeklyPlan : [];
+
+          return `
+            <article class="bg-white dark:bg-darkCard rounded-2xl border border-antiqueGold/45 p-6 shadow-sm flex flex-col justify-between space-y-5">
+              <div class="space-y-4">
+                <!-- 頂部標籤與取消收藏 -->
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                      <span class="px-2.5 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-antiqueGold/40 font-garamond font-bold text-xs text-antiqueGold">
+                        ${c.semester} · ${c.code}
+                      </span>
+                      <span class="text-xs text-taupeMuted">${c.department} · ${c.type || '課程'}</span>
+                      <span class="font-garamond font-bold text-xs text-antiqueGold">${Number(c.credits || 0).toFixed(1)} 學分</span>
+                    </div>
+                    <h3 onclick="openCourseDetail('${c.id}')" class="cursor-pointer font-serif font-bold text-xl hover:text-antiqueGold transition-colors">
+                      ${c.title}
+                    </h3>
+                    ${c.subtitle ? `<p class="font-garamond italic text-xs text-taupeMuted mt-0.5">${c.subtitle}</p>` : ''}
+                  </div>
+                  <button
+                    onclick="toggleCourseFavorite('${c.id}', event)"
+                    class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-antiqueGold text-antiqueGold hover:bg-burgundyAlert hover:border-burgundyAlert hover:text-white text-xs font-medium transition-colors"
+                    title="取消收藏此課程"
+                  >
+                    <i data-lucide="bookmark-minus" class="w-3.5 h-3.5"></i>
+                    <span>取消收藏</span>
+                  </button>
+                </div>
+
+                <!-- 關鍵資訊：課程時間、授課教師 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-champagneCream/60 dark:bg-darkSurface border border-hairline dark:border-darkBorder text-xs">
+                  <div class="flex items-start gap-2.5">
+                    <i data-lucide="clock" class="w-4 h-4 text-antiqueGold shrink-0 mt-0.5"></i>
+                    <div>
+                      <div class="text-[11px] text-taupeMuted">課程時間與地點</div>
+                      <div class="font-semibold mt-0.5">${formatScheduleText(c.schedule) || '時間未定'}</div>
+                      <div class="text-[11px] text-taupeMuted mt-0.5">${c.location || '教室未定'}</div>
+                    </div>
+                  </div>
+                  <div class="flex items-start gap-2.5">
+                    <i data-lucide="user" class="w-4 h-4 text-botanicalSage shrink-0 mt-0.5"></i>
+                    <div>
+                      <div class="text-[11px] text-taupeMuted">授課教師</div>
+                      <div class="font-semibold mt-0.5">${c.instructor || '教師未定'}</div>
+                      <div class="text-[11px] text-taupeMuted mt-0.5">${c.language || '中文授課'}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 教學計畫區塊 -->
+                <div class="space-y-2.5 text-xs border-t border-hairline dark:border-darkBorder pt-3.5">
+                  <div class="flex items-center justify-between">
+                    <span class="font-semibold text-espresso dark:text-champagneCream inline-flex items-center gap-1.5">
+                      <i data-lucide="file-text" class="w-3.5 h-3.5 text-antiqueGold"></i>
+                      教學計畫與課程大綱
+                    </span>
+                    <button onclick="openCourseDetail('${c.id}', event)" class="text-antiqueGold hover:underline font-medium">
+                      查看完整大綱 ↗
+                    </button>
+                  </div>
+                  <p class="text-taupeMuted leading-relaxed">${c.summary || '尚無課程中文摘要。'}</p>
+
+                  ${objectives.length > 0 ? `
+                    <div class="p-3 rounded-xl bg-estateIvory/80 dark:bg-darkBg border border-hairline dark:border-darkBorder space-y-1">
+                      <div class="font-medium text-[11px] text-antiqueGold">核心教學目標</div>
+                      <ul class="list-disc list-inside space-y-0.5 text-[11px] text-taupeMuted">
+                        ${objectives.slice(0, 2).map(obj => `<li class="line-clamp-1">${obj}</li>`).join('')}
+                      </ul>
+                    </div>
+                  ` : ''}
+
+                  ${weeklyPlan.length > 0 ? `
+                    <div class="p-3 rounded-xl bg-estateIvory/80 dark:bg-darkBg border border-hairline dark:border-darkBorder space-y-1">
+                      <div class="font-medium text-[11px] text-botanicalSage">每週進度預覽（共 ${weeklyPlan.length} 單元）</div>
+                      <div class="space-y-1 text-[11px] text-taupeMuted">
+                        ${weeklyPlan.slice(0, 3).map(w => `
+                          <div class="flex justify-between gap-2">
+                            <span class="font-mono text-espresso dark:text-stone-300 shrink-0">${w.week || ''}</span>
+                            <span class="truncate">${w.topic || ''}</span>
+                          </div>
+                        `).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+
+              <!-- 底部操作按鈕 -->
+              <div class="pt-3 border-t border-hairline dark:border-darkBorder flex gap-2 text-xs">
+                <button onclick="openCourseDetail('${c.id}', event)" class="px-4 py-2 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold font-medium">
+                  完整教學計畫與評價
+                </button>
+                <button
+                  onclick="toggleCourseSelection('${c.id}', event)"
+                  ${isCancelled || (remaining <= 0 && !isSelected) ? 'disabled' : ''}
+                  class="flex-1 py-2 rounded-lg font-medium text-white ${isSelected ? 'bg-botanicalSage' : isCancelled || remaining <= 0 ? 'bg-taupeMuted/40 cursor-not-allowed' : 'bg-antiqueGold hover:bg-antiqueGoldDark'}"
+                >
+                  ${isSelected ? '✓ 已在預選課表（移出）' : isCancelled ? '已停開' : remaining <= 0 ? '名額已滿' : '+ 加入預選課表'}
+                </button>
+              </div>
+            </article>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  if (window.lucide) lucide.createIcons({ root: container });
+}
+
 function renderCourses(keepLimit = false) {
+  ensureFavoritesSynced();
+
   const container = document.getElementById('courseCatalogueContainer');
   if (!container) return;
+
+  if (state.activeCatalogueTab === 'favorites') {
+    renderMyFavoritesView(container);
+    return;
+  }
+
   if (!keepLimit) visibleCourseLimit = 24;
 
   const fullList = getFilteredCourses();
@@ -530,6 +505,7 @@ function renderCourses(keepLimit = false) {
   if (state.viewMode === 'gallery') {
     container.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">${list.map(c => {
       const isSelected = state.selectedCourseIds.includes(c.id);
+      const isFavorited = (state.favoriteCourseIds || []).includes(String(c.id));
       const remaining = c.capacity - c.enrolled;
       const isCancelled = c.status === 'cancelled';
       const avgScore = c.reviews.length ? (c.reviews.reduce((s, r) => s + r.rating, 0) / c.reviews.length).toFixed(1) : 'NEW';
@@ -574,9 +550,21 @@ function renderCourses(keepLimit = false) {
               <span>餘額 ${Math.max(0, remaining)} 席</span>
             </div>
             <div class="flex gap-2 relative z-10">
-              <button onclick="openCourseDetail('${c.id}', event)" class="px-3.5 py-2 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold font-medium">大綱與評價</button>
+              <button
+                onclick="toggleCourseFavorite('${c.id}', event)"
+                class="px-3 py-2 rounded-lg border font-medium inline-flex items-center gap-1 transition-colors ${
+                  isFavorited
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-antiqueGold text-antiqueGold'
+                    : 'border-hairline dark:border-darkBorder hover:border-antiqueGold text-espresso dark:text-stone-200'
+                }"
+                title="${isFavorited ? '取消收藏' : '收藏課程'}"
+              >
+                <i data-lucide="${isFavorited ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5 text-antiqueGold"></i>
+                <span>${isFavorited ? '已收藏' : '收藏課程'}</span>
+              </button>
+              <button onclick="openCourseDetail('${c.id}', event)" class="px-3 py-2 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold font-medium">大綱</button>
               <button onclick="toggleCourseSelection('${c.id}', event)" ${isCancelled || (remaining <= 0 && !isSelected) ? 'disabled' : ''} class="flex-1 py-2 rounded-lg font-medium text-white ${isSelected ? 'bg-botanicalSage' : isCancelled || remaining <= 0 ? 'bg-taupeMuted/40 cursor-not-allowed' : 'bg-antiqueGold hover:bg-antiqueGoldDark'}">
-                ${isSelected ? '✓ 已在課表（移出）' : isCancelled ? '已停開' : remaining <= 0 ? '名額已滿' : '+ 加入預選'}
+                ${isSelected ? '✓ 已在課表' : isCancelled ? '已停開' : remaining <= 0 ? '已滿' : '+ 預選'}
               </button>
             </div>
           </div>
@@ -593,6 +581,7 @@ function renderCourses(keepLimit = false) {
           <tbody class="divide-y divide-hairline dark:divide-darkBorder">
             ${list.map(c => {
               const isSelected = state.selectedCourseIds.includes(c.id);
+              const isFavorited = (state.favoriteCourseIds || []).includes(String(c.id));
               const avgScore = c.reviews.length ? (c.reviews.reduce((s, r) => s + r.rating, 0) / c.reviews.length).toFixed(1) : '-';
               return `
                 <tr onclick="openCourseDetail('${c.id}')" class="cursor-pointer hover:bg-champagneCream/40 dark:hover:bg-darkSurface/60">
@@ -602,7 +591,10 @@ function renderCourses(keepLimit = false) {
                   <td class="p-3.5">${formatScheduleText(c.schedule)} · ${c.location}</td>
                   <td class="p-3.5 font-bold">${c.credits.toFixed(1)}</td>
                   <td class="p-3.5">★ ${avgScore}</td>
-                  <td class="p-3.5 text-right">
+                  <td class="p-3.5 text-right whitespace-nowrap space-x-1.5">
+                    <button onclick="toggleCourseFavorite('${c.id}', event)" class="px-2.5 py-1.5 rounded-lg border ${isFavorited ? 'border-antiqueGold bg-amber-50 dark:bg-amber-950/40 text-antiqueGold font-semibold' : 'border-hairline dark:border-darkBorder hover:border-antiqueGold'}">
+                      ${isFavorited ? '★ 已收藏' : '☆ 收藏'}
+                    </button>
                     <button onclick="toggleCourseSelection('${c.id}', event)" class="px-3.5 py-1.5 rounded-lg bg-antiqueGold text-white">${isSelected ? '✓ 已選' : '+ 加入'}</button>
                   </td>
                 </tr>
@@ -628,24 +620,26 @@ function renderCourses(keepLimit = false) {
 }
 
 function exportCourses(format) {
-  const list = getFilteredCourses();
+  const list = state.activeCatalogueTab === 'favorites'
+    ? (state.favoriteCourseIds || []).map(id => COURSES_DATA.find(c => String(c.id) === String(id))).filter(Boolean)
+    : getFilteredCourses();
   const rows = list.map(c => ({
     '學期': c.semester, '系所': c.department, '課程代碼': c.code, '課程名稱': c.title,
     '學分': c.credits, '教師': c.instructor, '節次': formatScheduleText(c.schedule), '教室': c.location
   }));
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, '課程查詢結果');
+  XLSX.utils.book_append_sheet(wb, ws, state.activeCatalogueTab === 'favorites' ? '我的收藏課程' : '課程查詢結果');
 
   if (format === 'csv') {
     const csv = '\uFEFF' + XLSX.utils.sheet_to_csv(ws);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'NTUNHS_Courses.csv';
+    a.download = state.activeCatalogueTab === 'favorites' ? 'NTUNHS_Favorites.csv' : 'NTUNHS_Courses.csv';
     a.click();
   } else {
-    XLSX.writeFile(wb, 'NTUNHS_Courses.xlsx');
+    XLSX.writeFile(wb, state.activeCatalogueTab === 'favorites' ? 'NTUNHS_Favorites.xlsx' : 'NTUNHS_Courses.xlsx');
   }
   showToast(`已匯出 ${list.length} 筆課程為 .${format.toUpperCase()}`, 'success');
 }
