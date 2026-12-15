@@ -107,6 +107,9 @@ def init_db():
             course_id TEXT NOT NULL,
             created_at TEXT,
             PRIMARY KEY (account_id, course_id)
+        )
+    ''')
+    c.execute('''
         CREATE TABLE IF NOT EXISTS iclass_items (
             id TEXT PRIMARY KEY,
             course_id TEXT NOT NULL,
