@@ -94,6 +94,22 @@ def init_db():
         )
     ''')
     c.execute('''
+        CREATE TABLE IF NOT EXISTS enrollments (
+            account_id TEXT NOT NULL,
+            course_id TEXT NOT NULL,
+            created_at TEXT,
+            PRIMARY KEY (account_id, course_id)
+        )
+    ''')
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS favorites (
+            account_id TEXT NOT NULL,
+            course_id TEXT NOT NULL,
+            created_at TEXT,
+            PRIMARY KEY (account_id, course_id)
+        )
+    ''')
+    c.execute('''
         CREATE TABLE IF NOT EXISTS iclass_items (
             id TEXT PRIMARY KEY,
             course_id TEXT NOT NULL,
@@ -834,6 +850,77 @@ def save_user_enrollments(account_id):
     conn.close()
     return jsonify({"status": "saved", "count": len(course_ids)})
 
+@app.route("/api/users/<account_id>/favorites", methods=["GET"])
+def get_user_favorites(account_id):
+    conn = sqlite3.connect(DB_PATH)
+    rows = conn.execute(
+        "SELECT course_id FROM favorites WHERE account_id = ? ORDER BY created_at DESC",
+        (account_id,)
+    ).fetchall()
+    conn.close()
+    return jsonify([r[0] for r in rows])
+
+
+@app.route("/api/users/<account_id>/favorites", methods=["PUT"])
+def save_user_favorites(account_id):
+    data = request.get_json(silent=True) or {}
+    course_ids = data.get("courseIds", [])
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("DELETE FROM favorites WHERE account_id = ?", (account_id,))
+    for cid in course_ids:
+        c.execute(
+            "INSERT OR IGNORE INTO favorites (account_id, course_id, created_at) VALUES (?, ?, ?)",
+            (account_id, str(cid), now_str)
+        )
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "saved", "count": len(course_ids)})
+
+
+@app.route("/api/users/<account_id>/favorites/<course_id>", methods=["POST", "DELETE"])
+def toggle_user_favorite(account_id, course_id):
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+
+    if request.method == "DELETE":
+        c.execute(
+            "DELETE FROM favorites WHERE account_id = ? AND course_id = ?",
+            (account_id, course_id)
+        )
+        favorited = False
+    else:
+        exists = c.execute(
+            "SELECT 1 FROM favorites WHERE account_id = ? AND course_id = ?",
+            (account_id, course_id)
+        ).fetchone()
+        if exists:
+            c.execute(
+                "DELETE FROM favorites WHERE account_id = ? AND course_id = ?",
+                (account_id, course_id)
+            )
+            favorited = False
+        else:
+            c.execute(
+                "INSERT OR IGNORE INTO favorites (account_id, course_id, created_at) VALUES (?, ?, ?)",
+                (account_id, course_id, now_str)
+            )
+            favorited = True
+
+    rows = c.execute(
+        "SELECT course_id FROM favorites WHERE account_id = ? ORDER BY created_at DESC",
+        (account_id,)
+    ).fetchall()
+    conn.commit()
+    conn.close()
+    return jsonify({
+        "status": "ok",
+        "favorited": favorited,
+        "courseIds": [r[0] for r in rows]
+    })
 
 @app.route("/api/users/<account_id>/grades", methods=["GET"])
 def get_user_grades(account_id):

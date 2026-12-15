@@ -183,7 +183,11 @@ const state = {
   activeTrendMetric: 'rating',     // 'rating' (整體推薦) | 'sweetness' (給分甜度)
   weeklyPlanCollapsed: false,
   editingReviewId: null,
-  pendingConflictSwap: null
+  pendingConflictSwap: null,
+  viewMode: 'gallery',
+  activeCatalogueTab: 'all', // 'all' | 'favorites'
+  selectedCourseIds: ['NUR101'],
+  favoriteCourseIds: []
 };
 
 let trendChart = null;
@@ -244,4 +248,36 @@ function isScheduleOverlap(aList, bList) {
     }
   }
   return false;
+}
+
+async function syncFavoritesFromBackend(accountId) {
+  if (!accountId) {
+    state.favoriteCourseIds = [];
+    return [];
+  }
+  try {
+    const res = await fetch(`/api/users/${encodeURIComponent(accountId)}/favorites`);
+    if (!res.ok) return state.favoriteCourseIds;
+    const ids = await res.json();
+    state.favoriteCourseIds = Array.isArray(ids) ? ids.map(String) : [];
+    return state.favoriteCourseIds;
+  } catch (err) {
+    console.error('載入收藏課程失敗:', err);
+    return state.favoriteCourseIds;
+  }
+}
+
+async function saveFavoritesToBackend(accountId, courseIds) {
+  if (!accountId) return false;
+  try {
+    const res = await fetch(`/api/users/${encodeURIComponent(accountId)}/favorites`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ courseIds })
+    });
+    return res.ok;
+  } catch (err) {
+    console.error('儲存收藏課程失敗:', err);
+    return false;
+  }
 }
