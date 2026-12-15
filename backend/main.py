@@ -264,6 +264,16 @@ def get_default_grading(course_type: str, title: str) -> list:
     ]
 
 
+def is_teacher_course_owner(req_role: str, req_name: str, instructor_text: str) -> bool:
+    if req_role != "teacher":
+        return True
+    clean_teacher = req_name
+    for title_suffix in ("特聘教授", "講座教授", "副教授", "助理教授", "教授", "講師", "老師"):
+        clean_teacher = clean_teacher.replace(title_suffix, "")
+    clean_teacher = clean_teacher.strip()
+    return bool(clean_teacher and clean_teacher in str(instructor_text or ""))
+
+
 # ==================== 課程與教學計畫 API ====================
 
 @app.route("/api/courses", methods=["GET"])
@@ -376,17 +386,11 @@ def update_course(course_id):
         conn.close()
         return jsonify({"detail": "找不到該筆課程"}), 404
 
-    # 教師權限驗證：若請求帶有教師身分，僅允許修改自己開授的課程
     req_role = str(request.headers.get("X-User-Role", "")).strip()
     req_name = unquote(str(request.headers.get("X-User-Name", ""))).strip()
-    if req_role == "teacher":
-        clean_teacher = req_name
-        for title_suffix in ("特聘教授", "講座教授", "副教授", "助理教授", "教授", "講師", "老師"):
-            clean_teacher = clean_teacher.replace(title_suffix, "")
-        clean_teacher = clean_teacher.strip()
-        if not clean_teacher or clean_teacher not in str(row["instructor"] or ""):
-            conn.close()
-            return jsonify({"detail": "權限不足：您只能編輯自己開授的課程"}), 403
+    if not is_teacher_course_owner(req_role, req_name, row["instructor"]):
+        conn.close()
+        return jsonify({"detail": "權限不足：您只能編輯自己開授的課程"}), 403
 
     existing_syllabus = json.loads(row["syllabus_json"] or "{}")
     new_syllabus = {
@@ -552,13 +556,23 @@ def import_ntunhs_excel():
 @app.route("/api/courses/<course_id>", methods=["DELETE"])
 def delete_course(course_id):
     conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
     c = conn.cursor()
+    row = c.execute("SELECT instructor FROM courses WHERE id = ?", (course_id,)).fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"detail": "找不到該筆課程"}), 404
+
+    req_role = str(request.headers.get("X-User-Role", "")).strip()
+    req_name = unquote(str(request.headers.get("X-User-Name", ""))).strip()
+    if not is_teacher_course_owner(req_role, req_name, row["instructor"]):
+        conn.close()
+        return jsonify({"detail": "權限不足：您只能刪除自己開授的課程"}), 403
+
     c.execute("DELETE FROM courses WHERE id = ?", (course_id,))
-    deleted = c.rowcount
+    c.execute("DELETE FROM enrollments WHERE course_id = ?", (course_id,))
     conn.commit()
     conn.close()
-    if deleted == 0:
-        return jsonify({"detail": "找不到該筆課程"}), 404
     return jsonify({"status": "deleted", "id": course_id})
 
 
