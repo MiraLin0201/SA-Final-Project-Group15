@@ -168,6 +168,7 @@ const state = {
   selectedLang: '全部',
   selectedSemester: '115-2',
   selectedDay: 'ALL',
+  selectedProgram: 'ALL',
   selectedType: 'ALL',
   selectedGrade: 'ALL',
   selectedCredits: 'ALL',
@@ -175,7 +176,9 @@ const state = {
   hideConflicts: false,
   onlyAvailable: false,
   viewMode: 'gallery',
+  activeCatalogueTab: 'all', // 'all' | 'favorites'
   selectedCourseIds: ['NUR101'],
+  favoriteCourseIds: [],
   importLogs: [],
   auditLogs: [],
   activeDetailCourseId: null,
@@ -183,11 +186,7 @@ const state = {
   activeTrendMetric: 'rating',     // 'rating' (整體推薦) | 'sweetness' (給分甜度)
   weeklyPlanCollapsed: false,
   editingReviewId: null,
-  pendingConflictSwap: null,
-  viewMode: 'gallery',
-  activeCatalogueTab: 'all', // 'all' | 'favorites'
-  selectedCourseIds: ['NUR101'],
-  favoriteCourseIds: []
+  pendingConflictSwap: null
 };
 
 let trendChart = null;
@@ -258,8 +257,9 @@ async function syncFavoritesFromBackend(accountId) {
   try {
     const res = await fetch(`/api/users/${encodeURIComponent(accountId)}/favorites`);
     if (!res.ok) return state.favoriteCourseIds;
-    const ids = await res.json();
-    state.favoriteCourseIds = Array.isArray(ids) ? ids.map(String) : [];
+    const data = await res.json();
+    const ids = Array.isArray(data) ? data : (data.courseIds || []);
+    state.favoriteCourseIds = ids.map(String);
     return state.favoriteCourseIds;
   } catch (err) {
     console.error('載入收藏課程失敗:', err);

@@ -30,6 +30,21 @@ def contains_profanity(text: str) -> bool:
     return any(bad in normalized for bad in BANNED_WORDS)
 
 
+def extract_grade_from_code(code: str, raw_grade: str = "") -> str:
+    g = str(raw_grade or "").strip()
+    if g.endswith(".0"):
+        g = g[:-2]
+    if g in ("1", "2", "3", "4", "0"):
+        return g
+    code_str = str(code or "").strip()
+    # 北護大 14 碼新碼全碼（如 221401523012A0）：優先判斷第 9 碼 (index 8)，其次第 5 碼 (index 4)
+    if len(code_str) >= 9 and code_str[8] in ("1", "2", "3", "4"):
+        return code_str[8]
+    if len(code_str) >= 5 and code_str[4] in ("1", "2", "3", "4"):
+        return code_str[4]
+    return "0"
+
+
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -41,6 +56,7 @@ def init_db():
             title TEXT,
             subtitle TEXT,
             department TEXT,
+            grade TEXT,
             instructor TEXT,
             credits REAL,
             type TEXT,
@@ -94,14 +110,6 @@ def init_db():
         )
     ''')
     c.execute('''
-        CREATE TABLE IF NOT EXISTS enrollments (
-            account_id TEXT NOT NULL,
-            course_id TEXT NOT NULL,
-            created_at TEXT,
-            PRIMARY KEY (account_id, course_id)
-        )
-    ''')
-    c.execute('''
         CREATE TABLE IF NOT EXISTS favorites (
             account_id TEXT NOT NULL,
             course_id TEXT NOT NULL,
@@ -138,10 +146,23 @@ def init_db():
 
     # 舊資料庫無痛自動補齊新欄位（若已存在則略過）
     existing_course_cols = [row[1] for row in c.execute("PRAGMA table_info(courses)").fetchall()]
+    if "grade" not in existing_course_cols:
+        c.execute("ALTER TABLE courses ADD COLUMN grade TEXT")
     if "syllabus_json" not in existing_course_cols:
         c.execute("ALTER TABLE courses ADD COLUMN syllabus_json TEXT")
     if "grading_json" not in existing_course_cols:
         c.execute("ALTER TABLE courses ADD COLUMN grading_json TEXT")
+
+    # 針對既有資料補齊開課年級（優先保留已寫入值，否則依新碼第 9 碼或第 5 碼推算）
+    c.execute('''
+        UPDATE courses
+        SET grade = CASE
+            WHEN length(trim(code)) >= 9 AND substr(trim(code), 9, 1) IN ('1','2','3','4') THEN substr(trim(code), 9, 1)
+            WHEN length(trim(code)) >= 5 AND substr(trim(code), 5, 1) IN ('1','2','3','4') THEN substr(trim(code), 5, 1)
+            ELSE '0'
+        END
+        WHERE grade IS NULL OR trim(grade) = ''
+    ''')
 
     existing_review_cols = [row[1] for row in c.execute("PRAGMA table_info(reviews)").fetchall()]
     if "author_token" not in existing_review_cols:
@@ -303,7 +324,7 @@ def serialize_review(rev) -> dict:
         "authorToken": rev["author_token"] or "",
         "rating": rev["rating"],
         "workload": rev["workload"],
-        "sweetness": rev["sweetness"],  # 評分友善度
+        "sweetness": rev["sweetness"],
         "clarity": rev["clarity"] or 5,
         "comment": rev["comment"],
         "tags": json.loads(rev["tags_json"] or "[]"),
@@ -380,6 +401,7 @@ def get_courses():
     result = []
     for r in rows:
         item = dict(r)
+        item["grade"] = extract_grade_from_code(item.get("code", ""), item.get("grade", ""))
         item["schedule"] = json.loads(item.pop("schedule_json") or "[]")
         syllabus_data = json.loads(item.pop("syllabus_json") or "{}")
         grading_data = json.loads(item.pop("grading_json") or "[]")
@@ -411,6 +433,7 @@ def create_course():
         return jsonify({"detail": "請填寫科目代碼與課程名稱"}), 400
 
     course_id = f"{semester.replace('-', '')}_{code}"
+    grade = extract_grade_from_code(code, data.get("grade", ""))
     syllabus_json = json.dumps({
         "objectives": data.get("objectives", []),
         "textbooks": data.get("textbooks", []),
@@ -423,8 +446,8 @@ def create_course():
     c = conn.cursor()
     c.execute('''
         INSERT OR REPLACE INTO courses
-        (id, semester, code, title, subtitle, department, instructor, credits, type, language, schedule_json, location, capacity, enrolled, status, summary, syllabus_json, grading_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, semester, code, title, subtitle, department, grade, instructor, credits, type, language, schedule_json, location, capacity, enrolled, status, summary, syllabus_json, grading_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''', (
         course_id,
         semester,
@@ -432,6 +455,7 @@ def create_course():
         title,
         str(data.get("subtitle", "")).strip(),
         str(data.get("department", "全校性課程")).strip(),
+        grade,
         str(data.get("instructor", "教師未定")).strip(),
         float(data.get("credits", 2)),
         str(data.get("type", "專業選修")).strip(),
@@ -481,12 +505,14 @@ def update_course(course_id):
     }
     new_grading = data.get("grading", json.loads(row["grading_json"] or "[]"))
     new_schedule = data.get("schedule", json.loads(row["schedule_json"] or "[]"))
+    new_grade = extract_grade_from_code(row["code"], data.get("grade", row["grade"] or ""))
 
     c.execute('''
         UPDATE courses SET
             title = ?,
             subtitle = ?,
             department = ?,
+            grade = ?,
             instructor = ?,
             credits = ?,
             type = ?,
@@ -504,6 +530,7 @@ def update_course(course_id):
         data.get("title", row["title"]),
         data.get("subtitle", row["subtitle"]),
         data.get("department", row["department"]),
+        new_grade,
         data.get("instructor", row["instructor"]),
         float(data.get("credits", row["credits"])),
         data.get("type", row["type"]),
@@ -560,7 +587,7 @@ def import_ntunhs_excel():
             raw_sem = str(r.get("學期", "")).strip()
             if raw_sem.endswith(".0"):
                 raw_sem = raw_sem[:-2]
-            code = str(r.get("科目代碼(新碼全碼)", "")).strip()
+            code = str(r.get("科目代碼(新碼全碼)", "") or r.get("科目代碼", "")).strip()
             if code.endswith(".0"):
                 code = code[:-2]
             title = str(r.get("科目中文名稱", "")).strip()
@@ -578,6 +605,11 @@ def import_ntunhs_excel():
             if dept_code.endswith(".0"):
                 dept_code = dept_code[:-2]
             dept = map_department(dept_code, course_type)
+
+            # 直接讀取 Excel 的「開課年級」或「年級」欄位，若無則依科目代碼推算
+            raw_grade = str(r.get("開課年級", "") or r.get("年級", "") or "").strip()
+            grade = extract_grade_from_code(code, raw_grade)
+
             summary = str(r.get("課程中文摘要", "") or "").strip() or "尚無課程中文摘要。"
 
             credits_raw = r.get("學分數", 0)
@@ -605,10 +637,10 @@ def import_ntunhs_excel():
 
             c.execute('''
                 INSERT OR REPLACE INTO courses 
-                (id, semester, code, title, subtitle, department, instructor, credits, type, language, schedule_json, location, capacity, enrolled, status, summary, syllabus_json, grading_json)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (id, semester, code, title, subtitle, department, grade, instructor, credits, type, language, schedule_json, location, capacity, enrolled, status, summary, syllabus_json, grading_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
-                course_id, semester, code, title, subtitle, dept, teacher, credits,
+                course_id, semester, code, title, subtitle, dept, grade, teacher, credits,
                 course_type, language, json.dumps(schedule, ensure_ascii=False),
                 location, 60, enrolled, "active", summary, keep_syllabus, keep_grading
             ))
@@ -652,6 +684,7 @@ def delete_course(course_id):
 
     c.execute("DELETE FROM courses WHERE id = ?", (course_id,))
     c.execute("DELETE FROM enrollments WHERE course_id = ?", (course_id,))
+    c.execute("DELETE FROM favorites WHERE course_id = ?", (course_id,))
     c.execute("DELETE FROM iclass_items WHERE course_id = ?", (course_id,))
     conn.commit()
     conn.close()
@@ -806,7 +839,7 @@ def admin_delete_review(review_id):
     return jsonify({"status": "deleted", "id": review_id})
 
 
-# ==================== 登入驗證、師生帳號與個人選課 API ====================
+# ==================== 登入驗證、師生帳號、選課、收藏與成績 API ====================
 
 @app.route("/api/auth/login", methods=["POST"])
 def auth_login():
@@ -850,6 +883,7 @@ def save_user_enrollments(account_id):
     conn.close()
     return jsonify({"status": "saved", "count": len(course_ids)})
 
+
 @app.route("/api/users/<account_id>/favorites", methods=["GET"])
 def get_user_favorites(account_id):
     conn = sqlite3.connect(DB_PATH)
@@ -858,57 +892,30 @@ def get_user_favorites(account_id):
         (account_id,)
     ).fetchall()
     conn.close()
-    return jsonify([r[0] for r in rows])
+    return jsonify({"courseIds": [r[0] for r in rows]})
 
 
-@app.route("/api/users/<account_id>/favorites", methods=["PUT"])
-def save_user_favorites(account_id):
-    data = request.get_json(silent=True) or {}
-    course_ids = data.get("courseIds", [])
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute("DELETE FROM favorites WHERE account_id = ?", (account_id,))
-    for cid in course_ids:
-        c.execute(
-            "INSERT OR IGNORE INTO favorites (account_id, course_id, created_at) VALUES (?, ?, ?)",
-            (account_id, str(cid), now_str)
-        )
-    conn.commit()
-    conn.close()
-    return jsonify({"status": "saved", "count": len(course_ids)})
-
-
-@app.route("/api/users/<account_id>/favorites/<course_id>", methods=["POST", "DELETE"])
+@app.route("/api/users/<account_id>/favorites/<course_id>", methods=["POST"])
 def toggle_user_favorite(account_id, course_id):
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-
-    if request.method == "DELETE":
+    exists = c.execute(
+        "SELECT 1 FROM favorites WHERE account_id = ? AND course_id = ?",
+        (account_id, str(course_id))
+    ).fetchone()
+    if exists:
         c.execute(
             "DELETE FROM favorites WHERE account_id = ? AND course_id = ?",
-            (account_id, course_id)
+            (account_id, str(course_id))
         )
         favorited = False
     else:
-        exists = c.execute(
-            "SELECT 1 FROM favorites WHERE account_id = ? AND course_id = ?",
-            (account_id, course_id)
-        ).fetchone()
-        if exists:
-            c.execute(
-                "DELETE FROM favorites WHERE account_id = ? AND course_id = ?",
-                (account_id, course_id)
-            )
-            favorited = False
-        else:
-            c.execute(
-                "INSERT OR IGNORE INTO favorites (account_id, course_id, created_at) VALUES (?, ?, ?)",
-                (account_id, course_id, now_str)
-            )
-            favorited = True
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        c.execute(
+            "INSERT INTO favorites (account_id, course_id, created_at) VALUES (?, ?, ?)",
+            (account_id, str(course_id), now_str)
+        )
+        favorited = True
 
     rows = c.execute(
         "SELECT course_id FROM favorites WHERE account_id = ? ORDER BY created_at DESC",
@@ -916,11 +923,8 @@ def toggle_user_favorite(account_id, course_id):
     ).fetchall()
     conn.commit()
     conn.close()
-    return jsonify({
-        "status": "ok",
-        "favorited": favorited,
-        "courseIds": [r[0] for r in rows]
-    })
+    return jsonify({"favorited": favorited, "courseIds": [r[0] for r in rows]})
+
 
 @app.route("/api/users/<account_id>/grades", methods=["GET"])
 def get_user_grades(account_id):

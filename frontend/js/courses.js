@@ -1,6 +1,80 @@
 let visibleCourseLimit = 24;
 let lastSyncedFavUserId = null;
 
+// 純系所名稱 -> 北護前兩碼系所代碼
+const DEPT_BASE_TO_CODE = {
+  '護理系': '11',
+  '高齡健康照護系': '13',
+  '護理助產及婦女健康系': '1C',
+  '醫護教育暨數位學習系': '1D',
+  '健康科技學院': '20',
+  '健康事業管理系': '21',
+  '資訊管理系': '22',
+  '休閒產業與健康促進系': '23',
+  '長期照護系': '24',
+  '語言治療與聽力學系': '25',
+  '國際健康科技碩士學位學程': '26',
+  '人類發展與健康學院': '30',
+  '嬰幼兒保育系': '31',
+  '運動保健系': '32',
+  '生死與健康心理諮商系': '33',
+  '人類發展與健康學院學程': '41',
+  '健康科技學院學程': '42',
+  '健康大數據學程': '43'
+};
+
+// 學制名稱 -> 北護第 3~4 碼學制規則
+function matchProgramByCode(codeStr, targetProg) {
+  if (codeStr.length < 4) return false;
+  const divCode = codeStr[2];
+  const progCode = codeStr[3];
+  if (targetProg === '碩士在職專班') return divCode === '4' && progCode === '6';
+  if (targetProg === '國際生') return divCode === '8';
+  if (targetProg === '二技進修部') return divCode === '3' || progCode === '3';
+  if (divCode === '4' && progCode === '6') return false;
+  if (divCode === '8') return false;
+  const progMap = {
+    '二專': '1',
+    '二技': '2',
+    '四技': '4',
+    '學士後': '5',
+    '碩士班': '6',
+    '博士班': '7'
+  };
+  if (targetProg === '學士後') return ['5', '8', '9'].includes(progCode);
+  return progMap[targetProg] === progCode;
+}
+
+// 從原本的 "資訊管理系 (四技)" 拆出 { baseDept: "資訊管理系", program: "四技" }
+function parseDeptAndProgram(rawDept) {
+  const str = String(rawDept || '').trim();
+  const match = str.match(/^(.+?)\s*\((.+?)\)$/);
+  if (match) {
+    return { baseDept: match[1].trim(), program: match[2].trim() };
+  }
+  return { baseDept: str, program: '' };
+}
+
+function getCourseGradeCode(c) {
+  const g = String(c.grade || '').trim();
+  if (['1', '2', '3', '4', '0'].includes(g)) return g;
+  const codeStr = String(c.code || '').trim();
+  if (codeStr.length >= 9 && ['1', '2', '3', '4'].includes(codeStr[8])) return codeStr[8];
+  if (codeStr.length >= 5 && ['1', '2', '3', '4'].includes(codeStr[4])) return codeStr[4];
+  return '0';
+}
+
+function getCourseGradeLabel(c) {
+  const map = {
+    '1': '一年級',
+    '2': '二年級',
+    '3': '三年級',
+    '4': '四年級',
+    '0': '跨年級／不限'
+  };
+  return map[getCourseGradeCode(c)] || '跨年級／不限';
+}
+
 function bindSearch() {
   const input = document.getElementById('searchInput');
   if (!input) return;
@@ -22,8 +96,10 @@ function updateFavoriteBadges() {
   const count = (state.favoriteCourseIds || []).length;
   const headerBadge = document.getElementById('favoriteBadgeCount');
   const tabBadge = document.getElementById('tabFavCount');
+  const mobileBadge = document.getElementById('mobileFavBadgeCount');
   if (headerBadge) headerBadge.textContent = count;
   if (tabBadge) tabBadge.textContent = count;
+  if (mobileBadge) mobileBadge.textContent = count;
 }
 
 async function ensureFavoritesSynced() {
@@ -43,13 +119,13 @@ function switchCatalogueTab(tab) {
   const favBtn = document.getElementById('tabFavoritesBtn');
   if (allBtn) {
     allBtn.className = tab === 'all'
-      ? 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-espresso dark:bg-antiqueGold text-white'
-      : 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-taupeMuted';
+      ? 'flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all bg-espresso dark:bg-antiqueGold text-white'
+      : 'flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all text-taupeMuted';
   }
   if (favBtn) {
     favBtn.className = tab === 'favorites'
-      ? 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-espresso dark:bg-antiqueGold text-white'
-      : 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-taupeMuted';
+      ? 'flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all bg-espresso dark:bg-antiqueGold text-white'
+      : 'flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all text-taupeMuted';
   }
   renderCourses();
 }
@@ -82,7 +158,6 @@ async function toggleCourseFavorite(courseId, event) {
   const prevList = [...(state.favoriteCourseIds || [])];
   const exists = prevList.includes(cid);
 
-  // 樂觀更新畫面，提供即時回饋
   state.favoriteCourseIds = exists
     ? prevList.filter(id => id !== cid)
     : [cid, ...prevList];
@@ -117,10 +192,10 @@ async function toggleCourseFavorite(courseId, event) {
 }
 
 function renderFilterControls() {
-  const otherDepts = [...new Set(COURSES_DATA.map(c => c.department))]
-    .filter(d => d !== '全部課程')
+  const baseDepts = [...new Set(COURSES_DATA.map(c => parseDeptAndProgram(c.department).baseDept))]
+    .filter(d => d && d !== '全部課程')
     .sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-  const depts = ['全部課程', ...otherDepts];
+  const depts = ['全部課程', ...baseDepts];
 
   const deptSelect = document.getElementById('deptFilterSelect');
   if (deptSelect) {
@@ -158,12 +233,104 @@ function toggleOnlyAvailable(v) { state.onlyAvailable = v; renderCourses(); }
 function switchViewMode(m) {
   state.viewMode = m;
   document.getElementById('viewGalleryBtn').className = m === 'gallery'
-    ? 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-espresso dark:bg-antiqueGold text-white'
-    : 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-taupeMuted';
+    ? 'flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition-all bg-espresso dark:bg-antiqueGold text-white'
+    : 'flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition-all text-taupeMuted';
   document.getElementById('viewLedgerBtn').className = m === 'ledger'
-    ? 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-espresso dark:bg-antiqueGold text-white'
-    : 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-taupeMuted';
+    ? 'flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition-all bg-espresso dark:bg-antiqueGold text-white'
+    : 'flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition-all text-taupeMuted';
   renderCourses();
+}
+
+function removeSingleFilter(type) {
+  switch (type) {
+    case 'search':
+      state.searchQuery = '';
+      if (document.getElementById('searchInput')) document.getElementById('searchInput').value = '';
+      if (document.getElementById('clearSearchBtn')) document.getElementById('clearSearchBtn').classList.add('hidden');
+      break;
+    case 'dept':
+      state.selectedDept = '全部課程';
+      renderFilterControls();
+      break;
+    case 'semester':
+      state.selectedSemester = 'ALL';
+      if (document.getElementById('semesterFilterSelect')) document.getElementById('semesterFilterSelect').value = 'ALL';
+      break;
+    case 'lang':
+      state.selectedLang = '全部';
+      renderFilterControls();
+      break;
+    case 'day':
+      state.selectedDay = 'ALL';
+      if (document.getElementById('dayFilterSelect')) document.getElementById('dayFilterSelect').value = 'ALL';
+      break;
+    case 'available':
+      state.onlyAvailable = false;
+      if (document.getElementById('onlyAvailableCheckbox')) document.getElementById('onlyAvailableCheckbox').checked = false;
+      break;
+    case 'selectedProgram':
+      state.selectedProgram = 'ALL';
+      if (document.getElementById('programFilterSelect')) document.getElementById('programFilterSelect').value = 'ALL';
+      break;
+    case 'selectedType':
+      state.selectedType = 'ALL';
+      if (document.getElementById('typeFilterSelect')) document.getElementById('typeFilterSelect').value = 'ALL';
+      break;
+    case 'selectedGrade':
+      state.selectedGrade = 'ALL';
+      if (document.getElementById('gradeFilterSelect')) document.getElementById('gradeFilterSelect').value = 'ALL';
+      break;
+    case 'selectedCredits':
+      state.selectedCredits = 'ALL';
+      if (document.getElementById('creditsFilterSelect')) document.getElementById('creditsFilterSelect').value = 'ALL';
+      break;
+    case 'selectedPeriod':
+      state.selectedPeriod = 'ALL';
+      if (document.getElementById('periodFilterSelect')) document.getElementById('periodFilterSelect').value = 'ALL';
+      break;
+    case 'hideConflicts':
+      state.hideConflicts = false;
+      if (document.getElementById('hideConflictCheckbox')) document.getElementById('hideConflictCheckbox').checked = false;
+      break;
+  }
+  updateAdvancedBadge();
+  renderCourses();
+}
+
+function buildActiveFilterChipsHtml() {
+  const chips = [];
+  const dayNames = { '1': '週一', '2': '週二', '3': '週三', '4': '週四', '5': '週五', '6': '週六', '7': '週日' };
+  const gradeNames = { '1': '一年級', '2': '二年級', '3': '三年級', '4': '四年級', '0': '跨年級' };
+
+  if (state.searchQuery) chips.push({ key: 'search', label: `關鍵字：${state.searchQuery}` });
+  if (state.selectedDept && state.selectedDept !== '全部課程') chips.push({ key: 'dept', label: `系所：${state.selectedDept}` });
+  if (state.selectedSemester && state.selectedSemester !== 'ALL') chips.push({ key: 'semester', label: `學期：${state.selectedSemester}` });
+  if (state.selectedLang && state.selectedLang !== '全部') chips.push({ key: 'lang', label: `語言：${state.selectedLang}` });
+  if (state.selectedDay && state.selectedDay !== 'ALL') chips.push({ key: 'day', label: `星期：${dayNames[state.selectedDay] || state.selectedDay}` });
+  if (state.onlyAvailable) chips.push({ key: 'available', label: '僅顯示尚有名額' });
+  if (state.selectedProgram && state.selectedProgram !== 'ALL') chips.push({ key: 'selectedProgram', label: `學制：${state.selectedProgram}` });
+  if (state.selectedType && state.selectedType !== 'ALL') chips.push({ key: 'selectedType', label: `課別：${state.selectedType}` });
+  if (state.selectedGrade && state.selectedGrade !== 'ALL') chips.push({ key: 'selectedGrade', label: `開課年級：${gradeNames[state.selectedGrade] || state.selectedGrade}` });
+  if (state.selectedCredits && state.selectedCredits !== 'ALL') chips.push({ key: 'selectedCredits', label: `學分數：${state.selectedCredits} 學分` });
+  if (state.selectedPeriod && state.selectedPeriod !== 'ALL') chips.push({ key: 'selectedPeriod', label: `上課節次：第 ${state.selectedPeriod} 節` });
+  if (state.hideConflicts) chips.push({ key: 'hideConflicts', label: '排除與預選課表衝堂' });
+
+  if (chips.length === 0) return '';
+
+  return `
+    <div class="mb-5 px-4 py-3 rounded-xl bg-champagneCream/70 dark:bg-darkCard border border-antiqueGold/35 flex flex-wrap items-center gap-2 text-xs">
+      <span class="font-semibold text-espresso dark:text-champagneCream mr-1">目前套用條件：</span>
+      ${chips.map(ch => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-darkSurface border border-antiqueGold/50 text-espresso dark:text-stone-200 font-medium">
+          <span>${ch.label}</span>
+          <button type="button" onclick="removeSingleFilter('${ch.key}')" class="text-taupeMuted hover:text-burgundyAlert font-bold leading-none" title="移除此條件">×</button>
+        </span>
+      `).join('')}
+      <button type="button" onclick="resetAllFilters()" class="ml-auto text-antiqueGold hover:underline font-medium">
+        全部清除
+      </button>
+    </div>
+  `;
 }
 
 function resetAllFilters() {
@@ -173,6 +340,7 @@ function resetAllFilters() {
   state.selectedSemester = 'ALL';
   state.selectedDay = 'ALL';
   state.onlyAvailable = false;
+  state.selectedProgram = 'ALL';
   state.selectedType = 'ALL';
   state.selectedGrade = 'ALL';
   state.selectedCredits = 'ALL';
@@ -183,6 +351,8 @@ function resetAllFilters() {
   document.getElementById('semesterFilterSelect').value = 'ALL';
   document.getElementById('dayFilterSelect').value = 'ALL';
   document.getElementById('onlyAvailableCheckbox').checked = false;
+  const progFilterEl = document.getElementById('programFilterSelect');
+  if (progFilterEl) progFilterEl.value = 'ALL';
   document.getElementById('typeFilterSelect').value = 'ALL';
   const gradeFilterEl = document.getElementById('gradeFilterSelect');
   if (gradeFilterEl) gradeFilterEl.value = 'ALL';
@@ -213,6 +383,7 @@ function updateAdvancedFilter(key, value) {
 
 function updateAdvancedBadge() {
   let count = 0;
+  if (state.selectedProgram && state.selectedProgram !== 'ALL') count++;
   if (state.selectedType && state.selectedType !== 'ALL') count++;
   if (state.selectedGrade && state.selectedGrade !== 'ALL') count++;
   if (state.selectedCredits && state.selectedCredits !== 'ALL') count++;
@@ -230,6 +401,7 @@ function updateAdvancedBadge() {
 }
 
 function getFilteredCourses() {
+  const selectedProgram = state.selectedProgram || 'ALL';
   const selectedType = state.selectedType || 'ALL';
   const selectedGrade = state.selectedGrade || 'ALL';
   const selectedCredits = state.selectedCredits || 'ALL';
@@ -241,15 +413,36 @@ function getFilteredCourses() {
     : [];
 
   return COURSES_DATA.filter(c => {
+    const codeStr = String(c.code || '').trim();
+    const parsedDept = parseDeptAndProgram(c.department);
+
     if (state.searchQuery) {
       const q = state.searchQuery.toLowerCase();
-      const matchCode = (c.code || '').toLowerCase().includes(q);
+      const matchCode = codeStr.toLowerCase().includes(q);
       const matchTitle = (c.title || '').toLowerCase().includes(q);
       const matchTeacher = (c.instructor || '').toLowerCase().includes(q);
       if (!matchCode && !matchTitle && !matchTeacher) return false;
     }
 
-    if (state.selectedDept !== '全部課程' && c.department !== state.selectedDept) return false;
+    if (state.selectedDept !== '全部課程') {
+      const deptCodePrefix = DEPT_BASE_TO_CODE[state.selectedDept];
+      const matchDeptName = (parsedDept.baseDept === state.selectedDept);
+      const matchCodePrefix = deptCodePrefix ? codeStr.startsWith(deptCodePrefix) : false;
+      if (!matchDeptName && !matchCodePrefix) {
+        return false;
+      }
+    }
+
+    if (selectedProgram !== 'ALL') {
+      const matchProgText = selectedProgram === '國際生'
+        ? parsedDept.program.includes('國際生')
+        : parsedDept.program === selectedProgram;
+      const matchProgCode = matchProgramByCode(codeStr, selectedProgram);
+      if (!matchProgText && !matchProgCode) {
+        return false;
+      }
+    }
+
     if (state.selectedLang !== '全部' && c.language !== state.selectedLang) return false;
     if (state.selectedSemester !== 'ALL' && c.semester !== state.selectedSemester) return false;
     if (state.selectedDay !== 'ALL' && !(c.schedule || []).some(s => s.day === Number(state.selectedDay))) return false;
@@ -260,8 +453,7 @@ function getFilteredCourses() {
     }
 
     if (selectedGrade !== 'ALL') {
-      const codeStr = String(c.code || '').trim();
-      const courseGrade = c.grade ? String(c.grade) : (codeStr.length >= 9 ? codeStr[8] : '0');
+      const courseGrade = getCourseGradeCode(c);
       if (courseGrade !== selectedGrade) return false;
     }
 
@@ -379,14 +571,13 @@ function renderMyFavoritesView(container) {
           return `
             <article class="bg-white dark:bg-darkCard rounded-2xl border border-antiqueGold/45 p-6 shadow-sm flex flex-col justify-between space-y-5">
               <div class="space-y-4">
-                <!-- 頂部標籤與取消收藏 -->
                 <div class="flex items-start justify-between gap-3">
                   <div>
                     <div class="flex flex-wrap items-center gap-2 mb-1.5">
                       <span class="px-2.5 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-antiqueGold/40 font-garamond font-bold text-xs text-antiqueGold">
                         ${c.semester} · ${c.code}
                       </span>
-                      <span class="text-xs text-taupeMuted">${c.department} · ${c.type || '課程'}</span>
+                      <span class="text-xs text-taupeMuted">${c.department} · ${c.type || '課程'} · ${getCourseGradeLabel(c)}</span>
                       <span class="font-garamond font-bold text-xs text-antiqueGold">${Number(c.credits || 0).toFixed(1)} 學分</span>
                     </div>
                     <h3 onclick="openCourseDetail('${c.id}')" class="cursor-pointer font-serif font-bold text-xl hover:text-antiqueGold transition-colors">
@@ -404,7 +595,6 @@ function renderMyFavoritesView(container) {
                   </button>
                 </div>
 
-                <!-- 關鍵資訊：課程時間、授課教師 -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-champagneCream/60 dark:bg-darkSurface border border-hairline dark:border-darkBorder text-xs">
                   <div class="flex items-start gap-2.5">
                     <i data-lucide="clock" class="w-4 h-4 text-antiqueGold shrink-0 mt-0.5"></i>
@@ -424,7 +614,6 @@ function renderMyFavoritesView(container) {
                   </div>
                 </div>
 
-                <!-- 教學計畫區塊 -->
                 <div class="space-y-2.5 text-xs border-t border-hairline dark:border-darkBorder pt-3.5">
                   <div class="flex items-center justify-between">
                     <span class="font-semibold text-espresso dark:text-champagneCream inline-flex items-center gap-1.5">
@@ -462,7 +651,6 @@ function renderMyFavoritesView(container) {
                 </div>
               </div>
 
-              <!-- 底部操作按鈕 -->
               <div class="pt-3 border-t border-hairline dark:border-darkBorder flex gap-2 text-xs">
                 <button onclick="openCourseDetail('${c.id}', event)" class="px-4 py-2 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold font-medium">
                   完整教學計畫與評價
@@ -502,13 +690,17 @@ function renderCourses(keepLimit = false) {
   const list = fullList.slice(0, visibleCourseLimit);
   document.getElementById('resultCounter').innerHTML = `共收錄 <strong class="font-garamond text-base font-bold">${fullList.length}</strong> 門課程（目前顯示 ${list.length} 門）`;
 
+  const activeChipsHtml = buildActiveFilterChipsHtml();
+
   if (state.viewMode === 'gallery') {
-    container.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">${list.map(c => {
+    container.innerHTML = activeChipsHtml + `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">${list.map(c => {
       const isSelected = state.selectedCourseIds.includes(c.id);
       const isFavorited = (state.favoriteCourseIds || []).includes(String(c.id));
       const remaining = c.capacity - c.enrolled;
       const isCancelled = c.status === 'cancelled';
       const avgScore = c.reviews.length ? (c.reviews.reduce((s, r) => s + r.rating, 0) / c.reviews.length).toFixed(1) : 'NEW';
+      const gradeLabel = getCourseGradeLabel(c);
+      const progLabel = parseDeptAndProgram(c.department).program;
       return `
         <article onclick="openCourseDetail('${c.id}')" class="cursor-pointer bg-white dark:bg-darkCard rounded-2xl border ${isSelected ? 'border-botanicalSage' : 'border-antiqueGold/35'} overflow-hidden flex flex-col justify-between shadow-sm hover:border-antiqueGold transition-colors group">
           <div>
@@ -532,6 +724,12 @@ function renderCourses(keepLimit = false) {
               <div>
                 <h3 class="font-serif font-semibold text-lg group-hover:text-antiqueGold transition-colors">${c.title}</h3>
                 <p class="font-garamond italic text-xs text-taupeMuted mt-0.5">${c.subtitle || ''}</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                ${progLabel ? `<span class="px-2 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-antiqueGold/40 text-antiqueGold font-medium">${progLabel}</span>` : ''}
+                <span class="px-2 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-hairline dark:border-darkBorder font-medium">${c.type || '選修'}</span>
+                <span class="px-2 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-hairline dark:border-darkBorder text-taupeMuted">${gradeLabel}</span>
+                <span class="px-2 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-hairline dark:border-darkBorder text-taupeMuted">${c.language || '中文授課'}</span>
               </div>
               <div class="flex items-center justify-between py-2 px-3 rounded-xl bg-champagneCream/70 dark:bg-darkSurface border border-hairline dark:border-darkBorder text-xs">
                 <span class="font-medium">${c.instructor}</span>
@@ -572,30 +770,108 @@ function renderCourses(keepLimit = false) {
       `;
     }).join('')}</div>`;
   } else {
-    container.innerHTML = `
-      <div class="bg-white dark:bg-darkCard rounded-2xl border border-hairline dark:border-darkBorder overflow-x-auto shadow-sm">
+    // 手機版緊湊明細清單（< 768px 完整單屏呈現，不左右裁切）
+    const mobileLedgerHtml = `
+      <div class="md:hidden divide-y divide-hairline dark:divide-darkBorder bg-white dark:bg-darkCard rounded-2xl border border-hairline dark:border-darkBorder shadow-sm overflow-hidden">
+        ${list.map(c => {
+          const isSelected = state.selectedCourseIds.includes(c.id);
+          const isFavorited = (state.favoriteCourseIds || []).includes(String(c.id));
+          const avgScore = c.reviews.length ? (c.reviews.reduce((s, r) => s + r.rating, 0) / c.reviews.length).toFixed(1) : '-';
+          const gradeLabel = getCourseGradeLabel(c);
+          const parsedDept = parseDeptAndProgram(c.department);
+          const progLabel = parsedDept.program;
+          return `
+            <div onclick="openCourseDetail('${c.id}')" class="p-4 space-y-2.5 active:bg-champagneCream/40 dark:active:bg-darkSurface/60 cursor-pointer">
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <span class="font-mono text-antiqueGold font-semibold">${c.semester} · ${c.code}</span>
+                <span class="font-garamond font-bold text-espresso dark:text-champagneCream shrink-0">${c.credits.toFixed(1)} 學分 · ★ ${avgScore}</span>
+              </div>
+
+              <div>
+                <div class="font-serif font-bold text-base text-espresso dark:text-champagneCream leading-snug">${c.title}</div>
+                <div class="text-[11px] text-taupeMuted mt-0.5">${parsedDept.baseDept || c.department} · ${c.instructor || '教師未定'}</div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1 text-[11px]">
+                ${progLabel ? `<span class="px-2 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-antiqueGold/40 text-antiqueGold font-medium">${progLabel}</span>` : ''}
+                <span class="px-2 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-hairline dark:border-darkBorder font-medium">${c.type || '選修'}</span>
+                <span class="px-2 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-hairline dark:border-darkBorder text-taupeMuted">${gradeLabel}</span>
+                <span class="px-2 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-hairline dark:border-darkBorder text-taupeMuted">${c.language || '中文授課'}</span>
+              </div>
+
+              <div class="pt-2 border-t border-hairline/70 dark:border-darkBorder/70 flex items-center justify-between gap-2 text-xs">
+                <div class="text-[11px] text-taupeMuted truncate">
+                  ${formatScheduleText(c.schedule) || '時間未定'} ${c.location ? `· ${c.location}` : ''}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="toggleCourseFavorite('${c.id}', event)" class="px-2.5 py-1 rounded-lg border text-[11px] ${isFavorited ? 'border-antiqueGold bg-amber-50 dark:bg-amber-950/40 text-antiqueGold font-semibold' : 'border-hairline dark:border-darkBorder'}">
+                    ${isFavorited ? '★ 已收藏' : '☆ 收藏'}
+                  </button>
+                  <button onclick="toggleCourseSelection('${c.id}', event)" class="px-3 py-1 rounded-lg bg-antiqueGold text-white text-[11px] font-medium">
+                    ${isSelected ? '✓ 已選' : '+ 加入'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    // 電腦版典錄明細表格（>= 768px 顯示）
+    const desktopLedgerHtml = `
+      <div class="hidden md:block bg-white dark:bg-darkCard rounded-2xl border border-hairline dark:border-darkBorder overflow-x-auto shadow-sm">
         <table class="w-full text-left text-xs">
           <thead class="bg-champagneCream/80 dark:bg-darkSurface border-b border-hairline dark:border-darkBorder text-taupeMuted">
-            <tr><th class="p-3.5">學期/代碼</th><th class="p-3.5">課程名稱</th><th class="p-3.5">教師</th><th class="p-3.5">時段與教室</th><th class="p-3.5">學分</th><th class="p-3.5">評分</th><th class="p-3.5 text-right">操作</th></tr>
+            <tr>
+              <th class="py-3 pl-4 pr-2 w-28 whitespace-nowrap">學期 / 代碼</th>
+              <th class="py-3 px-3 min-w-[210px]">課程名稱</th>
+              <th class="py-3 px-3 min-w-[170px]">學制 / 課別 / 年級 / 語言</th>
+              <th class="py-3 px-3 whitespace-nowrap">教師</th>
+              <th class="py-3 px-3 min-w-[140px]">時段與教室</th>
+              <th class="py-3 px-2.5 text-center whitespace-nowrap">學分</th>
+              <th class="py-3 px-2.5 text-center whitespace-nowrap">評分</th>
+              <th class="py-3 pl-2.5 pr-4 text-right whitespace-nowrap">操作</th>
+            </tr>
           </thead>
           <tbody class="divide-y divide-hairline dark:divide-darkBorder">
             ${list.map(c => {
               const isSelected = state.selectedCourseIds.includes(c.id);
               const isFavorited = (state.favoriteCourseIds || []).includes(String(c.id));
               const avgScore = c.reviews.length ? (c.reviews.reduce((s, r) => s + r.rating, 0) / c.reviews.length).toFixed(1) : '-';
+              const gradeLabel = getCourseGradeLabel(c);
+              const parsedDept = parseDeptAndProgram(c.department);
+              const progLabel = parsedDept.program;
               return `
-                <tr onclick="openCourseDetail('${c.id}')" class="cursor-pointer hover:bg-champagneCream/40 dark:hover:bg-darkSurface/60">
-                  <td class="p-3.5 font-mono font-bold text-antiqueGold">${c.semester} · ${c.code}</td>
-                  <td class="p-3.5 font-serif font-semibold text-sm">${c.title}</td>
-                  <td class="p-3.5">${c.instructor}</td>
-                  <td class="p-3.5">${formatScheduleText(c.schedule)} · ${c.location}</td>
-                  <td class="p-3.5 font-bold">${c.credits.toFixed(1)}</td>
-                  <td class="p-3.5">★ ${avgScore}</td>
-                  <td class="p-3.5 text-right whitespace-nowrap space-x-1.5">
+                <tr onclick="openCourseDetail('${c.id}')" class="cursor-pointer hover:bg-champagneCream/40 dark:hover:bg-darkSurface/60 align-middle">
+                  <td class="py-3 pl-4 pr-2 w-28 whitespace-nowrap">
+                    <div class="font-garamond font-bold text-xs text-antiqueGold leading-tight">${c.semester}</div>
+                    <div class="font-mono text-[11px] text-taupeMuted tracking-tight mt-0.5">${c.code}</div>
+                  </td>
+                  <td class="py-3 px-3 min-w-[210px]">
+                    <div class="font-serif font-semibold text-sm text-espresso dark:text-champagneCream leading-snug">${c.title}</div>
+                    <div class="text-[11px] text-taupeMuted mt-0.5">${parsedDept.baseDept || c.department}</div>
+                  </td>
+                  <td class="py-3 px-3 min-w-[170px]">
+                    <div class="flex flex-wrap items-center gap-1 text-[11px]">
+                      ${progLabel ? `<span class="px-2 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-antiqueGold/40 text-antiqueGold font-medium whitespace-nowrap">${progLabel}</span>` : ''}
+                      <span class="px-2 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-hairline dark:border-darkBorder font-medium whitespace-nowrap">${c.type || '選修'}</span>
+                      <span class="px-2 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-hairline dark:border-darkBorder text-taupeMuted whitespace-nowrap">${gradeLabel}</span>
+                      <span class="px-2 py-0.5 rounded bg-champagneCream dark:bg-darkSurface border border-hairline dark:border-darkBorder text-taupeMuted whitespace-nowrap">${c.language || '中文授課'}</span>
+                    </div>
+                  </td>
+                  <td class="py-3 px-3 whitespace-nowrap">${c.instructor}</td>
+                  <td class="py-3 px-3 min-w-[140px]">
+                    <div class="font-medium">${formatScheduleText(c.schedule) || '時間未定'}</div>
+                    <div class="text-[11px] text-taupeMuted mt-0.5">${c.location || ''}</div>
+                  </td>
+                  <td class="py-3 px-2.5 text-center font-bold whitespace-nowrap">${c.credits.toFixed(1)}</td>
+                  <td class="py-3 px-2.5 text-center whitespace-nowrap">★ ${avgScore}</td>
+                  <td class="py-3 pl-2.5 pr-4 text-right whitespace-nowrap space-x-1.5">
                     <button onclick="toggleCourseFavorite('${c.id}', event)" class="px-2.5 py-1.5 rounded-lg border ${isFavorited ? 'border-antiqueGold bg-amber-50 dark:bg-amber-950/40 text-antiqueGold font-semibold' : 'border-hairline dark:border-darkBorder hover:border-antiqueGold'}">
                       ${isFavorited ? '★ 已收藏' : '☆ 收藏'}
                     </button>
-                    <button onclick="toggleCourseSelection('${c.id}', event)" class="px-3.5 py-1.5 rounded-lg bg-antiqueGold text-white">${isSelected ? '✓ 已選' : '+ 加入'}</button>
+                    <button onclick="toggleCourseSelection('${c.id}', event)" class="px-3 py-1.5 rounded-lg bg-antiqueGold text-white font-medium">${isSelected ? '✓ 已選' : '+ 加入'}</button>
                   </td>
                 </tr>
               `;
@@ -604,6 +880,8 @@ function renderCourses(keepLimit = false) {
         </table>
       </div>
     `;
+
+    container.innerHTML = activeChipsHtml + mobileLedgerHtml + desktopLedgerHtml;
   }
 
   if (fullList.length > list.length) {
@@ -625,6 +903,7 @@ function exportCourses(format) {
     : getFilteredCourses();
   const rows = list.map(c => ({
     '學期': c.semester, '系所': c.department, '課程代碼': c.code, '課程名稱': c.title,
+    '課別': c.type, '年級': getCourseGradeLabel(c), '語言': c.language,
     '學分': c.credits, '教師': c.instructor, '節次': formatScheduleText(c.schedule), '教室': c.location
   }));
   const ws = XLSX.utils.json_to_sheet(rows);
