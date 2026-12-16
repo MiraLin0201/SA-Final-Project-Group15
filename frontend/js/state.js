@@ -170,7 +170,7 @@ const state = {
   selectedDay: 'ALL',
   selectedProgram: 'ALL',
   selectedType: 'ALL',
-  selectedGrade: 'ALL',
+  selectedGrades: [],
   selectedCredits: 'ALL',
   selectedPeriod: 'ALL',
   hideConflicts: false,

@@ -241,6 +241,50 @@ function renderFilterControls() {
       }">${lang}</button>
     `).join('');
   }
+
+  renderGradeFilterGroup();
+}
+
+function renderGradeFilterGroup() {
+  const gradeGroup = document.getElementById('gradeFilterGroup');
+  if (!gradeGroup) return;
+  const selected = Array.isArray(state.selectedGrades) ? state.selectedGrades : [];
+  const options = [
+    { code: 'ALL', label: '全部年級' },
+    { code: '1', label: '一年級' },
+    { code: '2', label: '二年級' },
+    { code: '3', label: '三年級' },
+    { code: '4', label: '四年級' },
+    { code: '0', label: '不分年級 / 通識' }
+  ];
+  gradeGroup.innerHTML = options.map(opt => {
+    const isActive = opt.code === 'ALL' ? selected.length === 0 : selected.includes(opt.code);
+    return `
+      <button
+        type="button"
+        onclick="toggleGradeFilter('${opt.code}')"
+        class="px-2.5 py-1 rounded-lg border text-xs transition-all ${
+          isActive
+            ? 'bg-espresso dark:bg-antiqueGold text-white border-espresso dark:border-antiqueGold font-semibold'
+            : 'bg-champagneCream/60 dark:bg-darkBg text-taupeMuted border-hairline dark:border-darkBorder hover:border-antiqueGold'
+        }"
+      >${opt.label}</button>
+    `;
+  }).join('');
+}
+
+function toggleGradeFilter(gradeCode) {
+  if (!Array.isArray(state.selectedGrades)) state.selectedGrades = [];
+  if (gradeCode === 'ALL') {
+    state.selectedGrades = [];
+  } else if (state.selectedGrades.includes(gradeCode)) {
+    state.selectedGrades = state.selectedGrades.filter(g => g !== gradeCode);
+  } else {
+    state.selectedGrades = [...state.selectedGrades, gradeCode].sort();
+  }
+  renderGradeFilterGroup();
+  updateAdvancedBadge();
+  renderCourses();
 }
 
 function selectDept(d) { state.selectedDept = d; renderFilterControls(); renderCourses(); }
@@ -261,6 +305,14 @@ function switchViewMode(m) {
 }
 
 function removeSingleFilter(type) {
+  if (type.startsWith('selectedGrade:')) {
+    const gCode = type.split(':')[1];
+    state.selectedGrades = (state.selectedGrades || []).filter(g => g !== gCode);
+    renderGradeFilterGroup();
+    updateAdvancedBadge();
+    renderCourses();
+    return;
+  }
   switch (type) {
     case 'search':
       state.searchQuery = '';
@@ -296,8 +348,8 @@ function removeSingleFilter(type) {
       if (document.getElementById('typeFilterSelect')) document.getElementById('typeFilterSelect').value = 'ALL';
       break;
     case 'selectedGrade':
-      state.selectedGrade = 'ALL';
-      if (document.getElementById('gradeFilterSelect')) document.getElementById('gradeFilterSelect').value = 'ALL';
+      state.selectedGrades = [];
+      renderGradeFilterGroup();
       break;
     case 'selectedCredits':
       state.selectedCredits = 'ALL';
@@ -329,7 +381,11 @@ function buildActiveFilterChipsHtml() {
   if (state.onlyAvailable) chips.push({ key: 'available', label: '僅顯示尚有名額' });
   if (state.selectedProgram && state.selectedProgram !== 'ALL') chips.push({ key: 'selectedProgram', label: `學制：${state.selectedProgram}` });
   if (state.selectedType && state.selectedType !== 'ALL') chips.push({ key: 'selectedType', label: `課別：${state.selectedType}` });
-  if (state.selectedGrade && state.selectedGrade !== 'ALL') chips.push({ key: 'selectedGrade', label: `開課年級：${gradeNames[state.selectedGrade] || state.selectedGrade}` });
+  if (Array.isArray(state.selectedGrades) && state.selectedGrades.length > 0) {
+    state.selectedGrades.forEach(g => {
+      chips.push({ key: `selectedGrade:${g}`, label: `開課年級：${gradeNames[g] || g}` });
+    });
+  }
   if (state.selectedCredits && state.selectedCredits !== 'ALL') chips.push({ key: 'selectedCredits', label: `學分數：${state.selectedCredits} 學分` });
   if (state.selectedPeriod && state.selectedPeriod !== 'ALL') chips.push({ key: 'selectedPeriod', label: `上課節次：第 ${state.selectedPeriod} 節` });
   if (state.hideConflicts) chips.push({ key: 'hideConflicts', label: '排除與預選課表衝堂' });
@@ -361,7 +417,7 @@ function resetAllFilters() {
   state.onlyAvailable = false;
   state.selectedProgram = 'ALL';
   state.selectedType = 'ALL';
-  state.selectedGrade = 'ALL';
+  state.selectedGrades = [];
   state.selectedCredits = 'ALL';
   state.selectedPeriod = 'ALL';
   state.hideConflicts = false;
@@ -373,8 +429,7 @@ function resetAllFilters() {
   const progFilterEl = document.getElementById('programFilterSelect');
   if (progFilterEl) progFilterEl.value = 'ALL';
   document.getElementById('typeFilterSelect').value = 'ALL';
-  const gradeFilterEl = document.getElementById('gradeFilterSelect');
-  if (gradeFilterEl) gradeFilterEl.value = 'ALL';
+  renderGradeFilterGroup();
   document.getElementById('creditsFilterSelect').value = 'ALL';
   document.getElementById('periodFilterSelect').value = 'ALL';
   document.getElementById('hideConflictCheckbox').checked = false;
@@ -404,7 +459,7 @@ function updateAdvancedBadge() {
   let count = 0;
   if (state.selectedProgram && state.selectedProgram !== 'ALL') count++;
   if (state.selectedType && state.selectedType !== 'ALL') count++;
-  if (state.selectedGrade && state.selectedGrade !== 'ALL') count++;
+  if (Array.isArray(state.selectedGrades) && state.selectedGrades.length > 0) count++;
   if (state.selectedCredits && state.selectedCredits !== 'ALL') count++;
   if (state.selectedPeriod && state.selectedPeriod !== 'ALL') count++;
   if (state.hideConflicts) count++;
@@ -422,7 +477,7 @@ function updateAdvancedBadge() {
 function getFilteredCourses() {
   const selectedProgram = state.selectedProgram || 'ALL';
   const selectedType = state.selectedType || 'ALL';
-  const selectedGrade = state.selectedGrade || 'ALL';
+  const selectedGrades = Array.isArray(state.selectedGrades) ? state.selectedGrades : [];
   const selectedCredits = state.selectedCredits || 'ALL';
   const selectedPeriod = state.selectedPeriod || 'ALL';
   const hideConflicts = Boolean(state.hideConflicts);
@@ -480,9 +535,9 @@ function getFilteredCourses() {
       if (!(c.type || '').includes(selectedType)) return false;
     }
 
-    if (selectedGrade !== 'ALL') {
+    if (selectedGrades.length > 0) {
       const courseGrade = getCourseGradeCode(c);
-      if (courseGrade !== selectedGrade) return false;
+      if (!selectedGrades.includes(courseGrade)) return false;
     }
 
     if (selectedCredits !== 'ALL') {

@@ -405,16 +405,9 @@
             </select>
           </div>
 
-          <div class="flex items-center gap-2">
-            <span class="text-taupeMuted whitespace-nowrap">開課年級：</span>
-            <select id="gradeFilterSelect" onchange="updateAdvancedFilter('selectedGrade', this.value)" class="bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder rounded-lg px-3 py-1.5">
-              <option value="ALL">全部年級</option>
-              <option value="1">一年級</option>
-              <option value="2">二年級</option>
-              <option value="3">三年級</option>
-              <option value="4">四年級</option>
-              <option value="0">不分年級 / 通識</option>
-            </select>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-taupeMuted whitespace-nowrap">開課年級（可複選）：</span>
+            <div id="gradeFilterGroup" class="inline-flex flex-wrap items-center gap-1.5"></div>
           </div>
 
           <div class="flex items-center gap-2">
