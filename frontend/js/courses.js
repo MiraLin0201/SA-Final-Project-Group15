@@ -55,12 +55,28 @@ function parseDeptAndProgram(rawDept) {
   return { baseDept: str, program: '' };
 }
 
+// 將 '115-1'、'1151' 等學期字串統一正規化（例如統一轉為 '115-1'）
+function normalizeSemester(sem) {
+  const s = String(sem || '').trim();
+  const match = s.match(/^(\d{3})-?([12])$/);
+  return match ? `${match[1]}-${match[2]}` : s;
+}
+
+// 開課年級判斷：優先讀明確 grade 欄位，否則解析北護 14 碼課程代碼第 12 碼 (index 11)
 function getCourseGradeCode(c) {
-  const g = String(c.grade || '').trim();
+  const g = String(c.grade ?? '').trim();
   if (['1', '2', '3', '4', '0'].includes(g)) return g;
+
+  const zhMap = { '一': '1', '二': '2', '三': '3', '四': '4' };
+  const numMatch = g.match(/[1-4]/);
+  if (numMatch) return numMatch[0];
+  const zhMatch = g.match(/[一二三四]/);
+  if (zhMatch) return zhMap[zhMatch[0]];
+
   const codeStr = String(c.code || '').trim();
-  if (codeStr.length >= 9 && ['1', '2', '3', '4'].includes(codeStr[8])) return codeStr[8];
-  if (codeStr.length >= 5 && ['1', '2', '3', '4'].includes(codeStr[4])) return codeStr[4];
+  if (codeStr.length >= 12 && ['1', '2', '3', '4'].includes(codeStr[11])) {
+    return codeStr[11];
+  }
   return '0';
 }
 
@@ -204,11 +220,14 @@ function renderFilterControls() {
     ).join('');
   }
 
-  const dbSemesters = [...new Set(COURSES_DATA.map(c => c.semester))].sort().reverse();
+  const dbSemesters = [...new Set(
+    COURSES_DATA.map(c => normalizeSemester(c.semester)).filter(Boolean)
+  )].sort().reverse();
   const semSelect = document.getElementById('semesterFilterSelect');
   if (semSelect && dbSemesters.length > 0) {
+    const normalizedSelectedSem = state.selectedSemester === 'ALL' ? 'ALL' : normalizeSemester(state.selectedSemester);
     semSelect.innerHTML = `<option value="ALL">全部學期</option>` + dbSemesters.map(s =>
-      `<option value="${s}" ${state.selectedSemester === s ? 'selected' : ''}>${s} 學期</option>`
+      `<option value="${s}" ${normalizedSelectedSem === s ? 'selected' : ''}>${s} 學期</option>`
     ).join('');
   }
 
@@ -414,7 +433,8 @@ function getFilteredCourses() {
 
   return COURSES_DATA.filter(c => {
     const codeStr = String(c.code || '').trim();
-    const parsedDept = parseDeptAndProgram(c.department);
+    const rawDept = String(c.department || '').trim();
+    const parsedDept = parseDeptAndProgram(rawDept);
 
     if (state.searchQuery) {
       const q = state.searchQuery.toLowerCase();
@@ -424,14 +444,17 @@ function getFilteredCourses() {
       if (!matchCode && !matchTitle && !matchTeacher) return false;
     }
 
+    // 嚴格比對開課系所名稱，不拿代碼前兩碼跨系抓到通識教育中心
     if (state.selectedDept !== '全部課程') {
-      const deptCodePrefix = DEPT_BASE_TO_CODE[state.selectedDept];
-      const matchDeptName = (parsedDept.baseDept === state.selectedDept);
+      const targetDept = String(state.selectedDept).trim();
+      const deptCodePrefix = DEPT_BASE_TO_CODE[targetDept];
+      const matchDeptName = (parsedDept.baseDept === targetDept || rawDept === targetDept);
       const matchCodePrefix = deptCodePrefix ? codeStr.startsWith(deptCodePrefix) : false;
       if (!matchDeptName && !matchCodePrefix) {
         return false;
       }
     }
+
 
     if (selectedProgram !== 'ALL') {
       const matchProgText = selectedProgram === '國際生'
@@ -444,7 +467,12 @@ function getFilteredCourses() {
     }
 
     if (state.selectedLang !== '全部' && c.language !== state.selectedLang) return false;
-    if (state.selectedSemester !== 'ALL' && c.semester !== state.selectedSemester) return false;
+    if (
+      state.selectedSemester !== 'ALL' &&
+      normalizeSemester(c.semester) !== normalizeSemester(state.selectedSemester)
+    ) {
+      return false;
+    }
     if (state.selectedDay !== 'ALL' && !(c.schedule || []).some(s => s.day === Number(state.selectedDay))) return false;
     if (state.onlyAvailable && (c.status === 'cancelled' || c.enrolled >= c.capacity)) return false;
 
@@ -770,7 +798,6 @@ function renderCourses(keepLimit = false) {
       `;
     }).join('')}</div>`;
   } else {
-    // 手機版緊湊明細清單（< 768px 完整單屏呈現，不左右裁切）
     const mobileLedgerHtml = `
       <div class="md:hidden divide-y divide-hairline dark:divide-darkBorder bg-white dark:bg-darkCard rounded-2xl border border-hairline dark:border-darkBorder shadow-sm overflow-hidden">
         ${list.map(c => {
@@ -818,7 +845,6 @@ function renderCourses(keepLimit = false) {
       </div>
     `;
 
-    // 電腦版典錄明細表格（>= 768px 顯示）
     const desktopLedgerHtml = `
       <div class="hidden md:block bg-white dark:bg-darkCard rounded-2xl border border-hairline dark:border-darkBorder overflow-x-auto shadow-sm">
         <table class="w-full text-left text-xs">
