@@ -23,6 +23,14 @@ const DEPT_BASE_TO_CODE = {
   '健康大數據學程': '43'
 };
 
+// 節次時間對照表（完整 1～14 節）
+const PERIOD_TIME_MAP = {
+  1: '08:10~09:00', 2: '09:10~10:00', 3: '10:10~11:00', 4: '11:10~12:00',
+  5: '13:10~14:00', 6: '14:10~15:00', 7: '15:10~16:00', 8: '16:10~17:00',
+  9: '17:10~18:00', 10: '18:10~19:00', 11: '19:10~20:00', 12: '20:10~21:00',
+  13: '21:10~22:00', 14: '22:10~23:00'
+};
+
 // 學制名稱 -> 北護第 3~4 碼學制規則
 function matchProgramByCode(codeStr, targetProg) {
   if (codeStr.length < 4) return false;
@@ -241,7 +249,140 @@ function renderFilterControls() {
       }">${lang}</button>
     `).join('');
   }
+
+  renderGradeFilterGroup();
+  renderPeriodMultiMenu();
 }
+
+function renderGradeFilterGroup() {
+  const gradeGroup = document.getElementById('gradeFilterGroup');
+  if (!gradeGroup) return;
+  const selected = Array.isArray(state.selectedGrades) ? state.selectedGrades : [];
+  const options = [
+    { code: 'ALL', label: '全部年級' },
+    { code: '1', label: '一年級' },
+    { code: '2', label: '二年級' },
+    { code: '3', label: '三年級' },
+    { code: '4', label: '四年級' },
+    { code: '0', label: '不分年級 / 通識' }
+  ];
+  gradeGroup.innerHTML = options.map(opt => {
+    const isActive = opt.code === 'ALL' ? selected.length === 0 : selected.includes(opt.code);
+    return `
+      <button
+        type="button"
+        onclick="toggleGradeFilter('${opt.code}')"
+        class="px-2.5 py-1 rounded-lg border text-xs transition-all ${
+          isActive
+            ? 'bg-espresso dark:bg-antiqueGold text-white border-espresso dark:border-antiqueGold font-semibold'
+            : 'bg-champagneCream/60 dark:bg-darkBg text-taupeMuted border-hairline dark:border-darkBorder hover:border-antiqueGold'
+        }"
+      >${opt.label}</button>
+    `;
+  }).join('');
+}
+
+function toggleGradeFilter(gradeCode) {
+  if (!Array.isArray(state.selectedGrades)) state.selectedGrades = [];
+  if (gradeCode === 'ALL') {
+    state.selectedGrades = [];
+  } else if (state.selectedGrades.includes(gradeCode)) {
+    state.selectedGrades = state.selectedGrades.filter(g => g !== gradeCode);
+  } else {
+    state.selectedGrades = [...state.selectedGrades, gradeCode].sort();
+  }
+  renderGradeFilterGroup();
+  updateAdvancedBadge();
+  renderCourses();
+}
+
+// =========================================================================
+// 上課節次多選下拉選單（方案一：情境快選標籤 + 個別節次複選清單）
+// =========================================================================
+function renderPeriodMultiMenu() {
+  const listEl = document.getElementById('periodCheckboxList');
+  const labelEl = document.getElementById('periodMultiLabel');
+  const selected = Array.isArray(state.selectedPeriods) ? state.selectedPeriods : [];
+
+  if (listEl) {
+    listEl.innerHTML = Object.entries(PERIOD_TIME_MAP).map(([p, time]) => {
+      const checked = selected.includes(Number(p));
+      return `
+        <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer hover:bg-champagneCream/60 dark:hover:bg-darkSurface transition-colors select-none">
+          <input type="checkbox" ${checked ? 'checked' : ''}
+            onchange="toggleSinglePeriod(${p})"
+            class="rounded border-antiqueGold text-antiqueGold focus:ring-antiqueGold" />
+          <div class="leading-tight">
+            <div class="font-medium text-espresso dark:text-stone-200">第 ${p} 節</div>
+            <div class="text-[10px] text-taupeMuted">${time}</div>
+          </div>
+        </label>
+      `;
+    }).join('');
+  }
+
+  if (labelEl) {
+    if (selected.length === 0) {
+      labelEl.textContent = '全部節次';
+      labelEl.classList.remove('text-antiqueGold', 'font-semibold');
+    } else if (selected.length <= 3) {
+      labelEl.textContent = `第 ${selected.join('、')} 節`;
+      labelEl.classList.add('text-antiqueGold', 'font-semibold');
+    } else {
+      labelEl.textContent = `已選 ${selected.length} 節`;
+      labelEl.classList.add('text-antiqueGold', 'font-semibold');
+    }
+  }
+}
+
+function togglePeriodMenu(event) {
+  if (event) event.stopPropagation();
+  const menu = document.getElementById('periodMultiMenu');
+  if (!menu) return;
+  menu.classList.toggle('hidden');
+  renderPeriodMultiMenu();
+}
+
+function toggleSinglePeriod(period) {
+  if (!Array.isArray(state.selectedPeriods)) state.selectedPeriods = [];
+  const num = Number(period);
+  state.selectedPeriods = state.selectedPeriods.includes(num)
+    ? state.selectedPeriods.filter(p => p !== num)
+    : [...state.selectedPeriods, num].sort((a, b) => a - b);
+
+  renderPeriodMultiMenu();
+  updateAdvancedBadge();
+  renderCourses();
+}
+
+// 點擊「上午 1-4 / 下午 5-8 / 晚上 9-14」快選：若該時段已全選則取消，否則加入
+function togglePeriodPreset(presetArr) {
+  if (!Array.isArray(state.selectedPeriods)) state.selectedPeriods = [];
+  const allSelected = presetArr.every(p => state.selectedPeriods.includes(p));
+  if (allSelected) {
+    state.selectedPeriods = state.selectedPeriods.filter(p => !presetArr.includes(p));
+  } else {
+    state.selectedPeriods = [...new Set([...state.selectedPeriods, ...presetArr])].sort((a, b) => a - b);
+  }
+  renderPeriodMultiMenu();
+  updateAdvancedBadge();
+  renderCourses();
+}
+
+function clearPeriodFilter() {
+  state.selectedPeriods = [];
+  renderPeriodMultiMenu();
+  updateAdvancedBadge();
+  renderCourses();
+}
+
+// 點擊頁面空白處自動收合節次下拉選單
+document.addEventListener('click', e => {
+  if (!e.target.closest('#periodMultiWrap')) {
+    const menu = document.getElementById('periodMultiMenu');
+    if (menu) menu.classList.add('hidden');
+  }
+});
 
 function selectDept(d) { state.selectedDept = d; renderFilterControls(); renderCourses(); }
 function selectLang(l) { state.selectedLang = l; renderFilterControls(); renderCourses(); }
@@ -261,6 +402,22 @@ function switchViewMode(m) {
 }
 
 function removeSingleFilter(type) {
+  if (type.startsWith('selectedGrade:')) {
+    const gCode = type.split(':')[1];
+    state.selectedGrades = (state.selectedGrades || []).filter(g => g !== gCode);
+    renderGradeFilterGroup();
+    updateAdvancedBadge();
+    renderCourses();
+    return;
+  }
+  if (type.startsWith('selectedPeriod:')) {
+    const pNum = Number(type.split(':')[1]);
+    state.selectedPeriods = (Array.isArray(state.selectedPeriods) ? state.selectedPeriods : []).filter(p => p !== pNum);
+    renderPeriodMultiMenu();
+    updateAdvancedBadge();
+    renderCourses();
+    return;
+  }
   switch (type) {
     case 'search':
       state.searchQuery = '';
@@ -296,16 +453,16 @@ function removeSingleFilter(type) {
       if (document.getElementById('typeFilterSelect')) document.getElementById('typeFilterSelect').value = 'ALL';
       break;
     case 'selectedGrade':
-      state.selectedGrade = 'ALL';
-      if (document.getElementById('gradeFilterSelect')) document.getElementById('gradeFilterSelect').value = 'ALL';
+      state.selectedGrades = [];
+      renderGradeFilterGroup();
       break;
     case 'selectedCredits':
       state.selectedCredits = 'ALL';
       if (document.getElementById('creditsFilterSelect')) document.getElementById('creditsFilterSelect').value = 'ALL';
       break;
     case 'selectedPeriod':
-      state.selectedPeriod = 'ALL';
-      if (document.getElementById('periodFilterSelect')) document.getElementById('periodFilterSelect').value = 'ALL';
+      state.selectedPeriods = [];
+      renderPeriodMultiMenu();
       break;
     case 'hideConflicts':
       state.hideConflicts = false;
@@ -329,9 +486,17 @@ function buildActiveFilterChipsHtml() {
   if (state.onlyAvailable) chips.push({ key: 'available', label: '僅顯示尚有名額' });
   if (state.selectedProgram && state.selectedProgram !== 'ALL') chips.push({ key: 'selectedProgram', label: `學制：${state.selectedProgram}` });
   if (state.selectedType && state.selectedType !== 'ALL') chips.push({ key: 'selectedType', label: `課別：${state.selectedType}` });
-  if (state.selectedGrade && state.selectedGrade !== 'ALL') chips.push({ key: 'selectedGrade', label: `開課年級：${gradeNames[state.selectedGrade] || state.selectedGrade}` });
+  if (Array.isArray(state.selectedGrades) && state.selectedGrades.length > 0) {
+    state.selectedGrades.forEach(g => {
+      chips.push({ key: `selectedGrade:${g}`, label: `開課年級：${gradeNames[g] || g}` });
+    });
+  }
   if (state.selectedCredits && state.selectedCredits !== 'ALL') chips.push({ key: 'selectedCredits', label: `學分數：${state.selectedCredits} 學分` });
-  if (state.selectedPeriod && state.selectedPeriod !== 'ALL') chips.push({ key: 'selectedPeriod', label: `上課節次：第 ${state.selectedPeriod} 節` });
+  if (Array.isArray(state.selectedPeriods) && state.selectedPeriods.length > 0) {
+    state.selectedPeriods.forEach(p => {
+      chips.push({ key: `selectedPeriod:${p}`, label: `上課節次：第 ${p} 節` });
+    });
+  }
   if (state.hideConflicts) chips.push({ key: 'hideConflicts', label: '排除與預選課表衝堂' });
 
   if (chips.length === 0) return '';
@@ -361,9 +526,9 @@ function resetAllFilters() {
   state.onlyAvailable = false;
   state.selectedProgram = 'ALL';
   state.selectedType = 'ALL';
-  state.selectedGrade = 'ALL';
+  state.selectedGrades = [];
   state.selectedCredits = 'ALL';
-  state.selectedPeriod = 'ALL';
+  state.selectedPeriods = [];
   state.hideConflicts = false;
 
   document.getElementById('searchInput').value = '';
@@ -373,10 +538,9 @@ function resetAllFilters() {
   const progFilterEl = document.getElementById('programFilterSelect');
   if (progFilterEl) progFilterEl.value = 'ALL';
   document.getElementById('typeFilterSelect').value = 'ALL';
-  const gradeFilterEl = document.getElementById('gradeFilterSelect');
-  if (gradeFilterEl) gradeFilterEl.value = 'ALL';
+  renderGradeFilterGroup();
   document.getElementById('creditsFilterSelect').value = 'ALL';
-  document.getElementById('periodFilterSelect').value = 'ALL';
+  renderPeriodMultiMenu();
   document.getElementById('hideConflictCheckbox').checked = false;
 
   updateAdvancedBadge();
@@ -404,9 +568,9 @@ function updateAdvancedBadge() {
   let count = 0;
   if (state.selectedProgram && state.selectedProgram !== 'ALL') count++;
   if (state.selectedType && state.selectedType !== 'ALL') count++;
-  if (state.selectedGrade && state.selectedGrade !== 'ALL') count++;
+  if (Array.isArray(state.selectedGrades) && state.selectedGrades.length > 0) count++;
   if (state.selectedCredits && state.selectedCredits !== 'ALL') count++;
-  if (state.selectedPeriod && state.selectedPeriod !== 'ALL') count++;
+  if (Array.isArray(state.selectedPeriods) && state.selectedPeriods.length > 0) count++;
   if (state.hideConflicts) count++;
 
   const badge = document.getElementById('advancedFilterBadge');
@@ -422,9 +586,9 @@ function updateAdvancedBadge() {
 function getFilteredCourses() {
   const selectedProgram = state.selectedProgram || 'ALL';
   const selectedType = state.selectedType || 'ALL';
-  const selectedGrade = state.selectedGrade || 'ALL';
+  const selectedGrades = Array.isArray(state.selectedGrades) ? state.selectedGrades : [];
   const selectedCredits = state.selectedCredits || 'ALL';
-  const selectedPeriod = state.selectedPeriod || 'ALL';
+  const selectedPeriods = Array.isArray(state.selectedPeriods) ? state.selectedPeriods : [];
   const hideConflicts = Boolean(state.hideConflicts);
 
   const selectedCourses = hideConflicts
@@ -444,7 +608,7 @@ function getFilteredCourses() {
       if (!matchCode && !matchTitle && !matchTeacher) return false;
     }
 
-    // 嚴格比對開課系所名稱，不拿代碼前兩碼跨系抓到通識教育中心
+    // 比對開課系所名稱與系所代碼前兩碼
     if (state.selectedDept !== '全部課程') {
       const targetDept = String(state.selectedDept).trim();
       const deptCodePrefix = DEPT_BASE_TO_CODE[targetDept];
@@ -454,7 +618,6 @@ function getFilteredCourses() {
         return false;
       }
     }
-
 
     if (selectedProgram !== 'ALL') {
       const matchProgText = selectedProgram === '國際生'
@@ -480,9 +643,9 @@ function getFilteredCourses() {
       if (!(c.type || '').includes(selectedType)) return false;
     }
 
-    if (selectedGrade !== 'ALL') {
+    if (selectedGrades.length > 0) {
       const courseGrade = getCourseGradeCode(c);
-      if (courseGrade !== selectedGrade) return false;
+      if (!selectedGrades.includes(courseGrade)) return false;
     }
 
     if (selectedCredits !== 'ALL') {
@@ -494,15 +657,14 @@ function getFilteredCourses() {
       }
     }
 
-    if (selectedPeriod !== 'ALL') {
-      const targetPeriod = Number(selectedPeriod);
+    if (selectedPeriods.length > 0) {
       const schedules = c.schedule || [];
       const matchPeriod = schedules.some(s => {
         if (state.selectedDay !== 'ALL' && Number(s.day) !== Number(state.selectedDay)) {
           return false;
         }
         const periods = Array.isArray(s.periods) ? s.periods.map(Number) : [Number(s.period)];
-        return periods.includes(targetPeriod);
+        return periods.some(p => selectedPeriods.includes(p));
       });
       if (!matchPeriod) return false;
     }

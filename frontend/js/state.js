@@ -156,7 +156,8 @@ const PERIOD_TIMES = [
   { period: 3, time: '10:20 - 11:10' }, { period: 4, time: '11:20 - 12:10' },
   { period: 5, time: '13:20 - 14:10' }, { period: 6, time: '14:20 - 15:10' },
   { period: 7, time: '15:30 - 16:20' }, { period: 8, time: '16:30 - 17:20' },
-  { period: 9, time: '17:30 - 18:20' }, { period: 10, time: '18:30 - 19:20' }
+  { period: 9, time: '17:30 - 18:20' }, { period: 10, time: '18:30 - 19:20' },
+  { period: 11, time: '19:15 - 20:05' }, { period: 12, time: '20:10 - 21:00' }
 ];
 
 const state = {
@@ -170,13 +171,13 @@ const state = {
   selectedDay: 'ALL',
   selectedProgram: 'ALL',
   selectedType: 'ALL',
-  selectedGrade: 'ALL',
+  selectedGrades: [],
   selectedCredits: 'ALL',
-  selectedPeriod: 'ALL',
+  selectedPeriods: [],             // 已改為陣列，支援複選節次（如 [1, 5]）
   hideConflicts: false,
   onlyAvailable: false,
   viewMode: 'gallery',
-  activeCatalogueTab: 'all', // 'all' | 'favorites'
+  activeCatalogueTab: 'all',       // 'all' | 'favorites'
   selectedCourseIds: ['NUR101'],
   favoriteCourseIds: [],
   importLogs: [],
