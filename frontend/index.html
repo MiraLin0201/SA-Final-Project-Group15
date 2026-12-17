@@ -420,26 +420,51 @@
             </select>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="relative inline-flex items-center gap-2" id="periodMultiWrap">
             <span class="text-taupeMuted whitespace-nowrap">上課節次：</span>
-            <select id="periodFilterSelect" onchange="updateAdvancedFilter('selectedPeriod', this.value)" class="bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder rounded-lg px-3 py-1.5">
-              <option value="ALL">全部節次</option>
-              <option value="1">第 1 節 (08:10~09:00)</option>
-              <option value="2">第 2 節 (09:10~10:00)</option>
-              <option value="3">第 3 節 (10:10~11:00)</option>
-              <option value="4">第 4 節 (11:10~12:00)</option>
-              <option value="5">第 5 節 (13:10~14:00)</option>
-              <option value="6">第 6 節 (14:10~15:00)</option>
-              <option value="7">第 7 節 (15:10~16:00)</option>
-              <option value="8">第 8 節 (16:10~17:00)</option>
-              <option value="9">第 9 節 (17:10~18:00)</option>
-              <option value="10">第 10 節 (18:10~19:00)</option>
-              <option value="11">第 11 節 (19:10~20:00)</option>
-              <option value="12">第 12 節 (20:10~21:00)</option>
-              <option value="13">第 13 節 (21:10~22:00)</option>
-              <option value="14">第 14 節 (22:10~23:00)</option>
-            </select>
+            <button type="button" onclick="togglePeriodMenu(event)"
+              class="min-w-[160px] flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-champagneCream/60 dark:bg-darkBg border border-hairline dark:border-darkBorder hover:border-antiqueGold text-xs font-medium text-espresso dark:text-champagneCream transition-colors">
+              <span id="periodMultiLabel" class="truncate">全部節次</span>
+              <span class="text-[10px] text-taupeMuted">▾</span>
+            </button>
+
+            <!-- 展開後的多選面板：上方情境快選 + 下方節次細勾 -->
+            <div id="periodMultiMenu"
+              class="hidden absolute left-0 top-full mt-2 w-72 z-50 rounded-2xl bg-white dark:bg-darkCard border border-antiqueGold/45 shadow-xl p-3.5 space-y-3 text-xs">
+              
+              <!-- 1. 情境時段快選 -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-semibold text-taupeMuted">快速選取時段</span>
+                  <button type="button" onclick="clearPeriodFilter()" class="text-[11px] text-antiqueGold hover:underline">全部清除</button>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button type="button" onclick="togglePeriodPreset([1,2,3,4])"
+                    class="py-1.5 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold hover:bg-champagneCream/50 dark:hover:bg-darkSurface transition-colors font-medium">
+                    上午 1–4
+                  </button>
+                  <button type="button" onclick="togglePeriodPreset([5,6,7,8])"
+                    class="py-1.5 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold hover:bg-champagneCream/50 dark:hover:bg-darkSurface transition-colors font-medium">
+                    下午 5–8
+                  </button>
+                  <button type="button" onclick="togglePeriodPreset([9,10,11,12,13,14])"
+                    class="py-1.5 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold hover:bg-champagneCream/50 dark:hover:bg-darkSurface transition-colors font-medium">
+                    晚上 9–14
+                  </button>
+                </div>
+              </div>
+
+              <div class="border-t border-hairline dark:border-darkBorder"></div>
+
+              <!-- 2. 個別節次複選清單（由 courses.js 動態渲染） -->
+              <div id="periodCheckboxList" class="grid grid-cols-2 gap-1 max-h-56 overflow-y-auto pr-1"></div>
+            </div>
           </div>
+
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none px-3 py-1.5 rounded-lg bg-champagneCream/50 dark:bg-darkBg border border-hairline dark:border-darkBorder hover:border-antiqueGold/60 transition-colors whitespace-nowrap">
+            <input id="hideConflictCheckbox" type="checkbox" onchange="updateAdvancedFilter('hideConflicts', this.checked)" class="w-4 h-4 accent-[#4E6354]" />
+            <span class="font-medium text-espresso dark:text-stone-200">僅顯示「與我預選課表不衝堂」的課程</span>
+          </label>
         </div>
 
         <div class="pt-1">
