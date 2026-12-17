@@ -2,6 +2,9 @@ function openAdminModal() {
   if (!state.currentUser || state.currentUser.role !== 'admin') return;
   openModal('adminModal');
   switchAdminTab('import');
+  if (typeof checkPendingAdminReports === 'function') {
+    checkPendingAdminReports();
+  }
 }
 
 function switchAdminTab(tab) {
@@ -136,6 +139,9 @@ function switchAdminTab(tab) {
         </table>
       </div>
     `;
+  } else if (tab === 'reports') {
+    body.innerHTML = `<div class="p-6 text-center text-taupeMuted text-xs">正在載入留言檢舉紀錄...</div>`;
+    loadAdminReports();
   }
   if (window.lucide) lucide.createIcons();
 }
@@ -302,4 +308,91 @@ function deleteCourseAdmin(id) {
   updateAllUI();
   switchAdminTab('crud');
   showToast('課程已刪除', 'info');
+}
+
+async function loadAdminReports() {
+  const body = document.getElementById('adminModalBody');
+  try {
+    const res = await fetch('/api/admin/reports');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '讀取檢舉清單失敗');
+
+    updateAdminReportBadge(data.pendingCount || 0);
+    const reports = data.reports || [];
+
+    if (reports.length === 0) {
+      body.innerHTML = `<div class="p-8 text-center text-taupeMuted text-xs">目前尚無任何留言檢舉紀錄。</div>`;
+      return;
+    }
+
+    body.innerHTML = `
+      <div class="space-y-3 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-sm">留言檢舉審核清單（待處理：${data.pendingCount || 0} 則）</span>
+          <button type="button" onclick="loadAdminReports()" class="px-3 py-1 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold">重新整理</button>
+        </div>
+        ${reports.map(rep => {
+          const isPending = rep.status === 'pending';
+          const statusBadge = isPending
+            ? `<span class="px-2 py-0.5 rounded-full bg-burgundyAlert/15 text-burgundyAlert font-semibold">待處理</span>`
+            : rep.status === 'resolved'
+              ? `<span class="px-2 py-0.5 rounded-full bg-botanicalSage/15 text-botanicalSage font-semibold">已刪留言</span>`
+              : `<span class="px-2 py-0.5 rounded-full bg-champagneCream dark:bg-darkSurface text-taupeMuted font-semibold">已忽略</span>`;
+          return `
+            <div class="p-4 rounded-xl border border-hairline dark:border-darkBorder bg-estateIvory dark:bg-darkBg space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-semibold">${rep.courseCode} ${rep.courseTitle} <span class="text-taupeMuted font-normal">· 檢舉時間 ${rep.createdAt}</span></div>
+                ${statusBadge}
+              </div>
+              <div class="p-2.5 rounded-lg bg-white dark:bg-darkCard border border-hairline/70 dark:border-darkBorder text-espresso dark:text-champagneCream">
+                <div class="text-[11px] text-taupeMuted mb-1">被檢舉留言（${rep.reviewDept} · ${rep.reviewAuthor} ${rep.reviewDate}）：</div>
+                <div>${rep.reviewComment}</div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span class="text-burgundyAlert font-medium">檢舉原因：${rep.reason}</span>
+                ${isPending ? `
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="handleAdminReport('${rep.id}', 'delete_review')" class="px-3 py-1.5 rounded-lg bg-burgundyAlert text-white font-medium">刪除該留言</button>
+                    <button type="button" onclick="handleAdminReport('${rep.id}', 'dismiss')" class="px-3 py-1.5 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold font-medium">忽略檢舉</button>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  } catch (err) {
+    body.innerHTML = `<div class="p-6 text-center text-burgundyAlert text-xs">載入失敗：${err.message}</div>`;
+  }
+}
+
+async function handleAdminReport(reportId, action) {
+  const msg = action === 'delete_review' ? '確定要刪除這則被檢舉的留言嗎？' : '確定要忽略這筆檢舉嗎？';
+  if (!confirm(msg)) return;
+
+  try {
+    const res = await fetch(`/api/admin/reports/${encodeURIComponent(reportId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '處理失敗');
+    showToast(action === 'delete_review' ? '已刪除違規留言並結案' : '已忽略該筆檢舉', 'success');
+    loadAdminReports();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function updateAdminReportBadge(count) {
+  const badge = document.getElementById('adminReportBadge');
+  if (!badge) return;
+  if (count > 0) {
+    badge.textContent = count;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
 }

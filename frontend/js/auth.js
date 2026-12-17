@@ -66,6 +66,24 @@ async function syncEnrollmentsToServer() {
   }
 }
 
+async function checkPendingAdminReports() {
+  if (!state.currentUser || state.currentUser.role !== 'admin') return;
+  try {
+    const res = await fetch('/api/admin/reports');
+    if (!res.ok) return;
+    const data = await res.json();
+    const count = Number(data.pendingCount || 0);
+    if (typeof updateAdminReportBadge === 'function') {
+      updateAdminReportBadge(count);
+    }
+    if (count > 0) {
+      showToast(`提醒：目前有 ${count} 則待審核的留言檢舉，請至「課務管理 → 5. 留言檢舉審核」查看`, 'info');
+    }
+  } catch (err) {
+    console.warn('檢查待審核檢舉失敗：', err);
+  }
+}
+
 async function submitLogin(e) {
   e.preventDefault();
   const acc = document.getElementById('loginAccountInput').value.trim();
@@ -133,6 +151,7 @@ async function submitLogin(e) {
   closeModal('loginModal');
   updateAllUI();
   showToast(`歡迎登入，${found.name}（${found.role.toUpperCase()}）`, 'success');
+  checkPendingAdminReports();
 }
 
 function saveProfileChanges(e) {

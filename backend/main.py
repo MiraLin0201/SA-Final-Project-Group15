@@ -74,6 +74,17 @@ def init_db():
         )
     ''')
     c.execute('''
+        CREATE TABLE IF NOT EXISTS review_reports (
+            id TEXT PRIMARY KEY,
+            review_id TEXT NOT NULL,
+            course_id TEXT NOT NULL,
+            reporter_id TEXT,
+            reason TEXT NOT NULL,
+            status TEXT DEFAULT 'pending',
+            created_at TEXT
+        )
+    ''')
+    c.execute('''
         CREATE TABLE IF NOT EXISTS users (
             account_id TEXT PRIMARY KEY,
             password TEXT NOT NULL,
@@ -83,14 +94,6 @@ def init_db():
             phone TEXT,
             backup_email TEXT,
             is_active INTEGER DEFAULT 1
-        )
-    ''')
-    c.execute('''
-        CREATE TABLE IF NOT EXISTS enrollments (
-            account_id TEXT NOT NULL,
-            course_id TEXT NOT NULL,
-            created_at TEXT,
-            PRIMARY KEY (account_id, course_id)
         )
     ''')
     c.execute('''
@@ -663,13 +666,15 @@ def delete_course(course_id):
     return jsonify({"status": "deleted", "id": course_id})
 
 
-# ==================== 課程評價與留言過濾 API ====================
+# ==================== 課程評價、留言過濾與檢舉審核 API ====================
 
 @app.route("/api/courses/<course_id>/reviews", methods=["POST"])
 def add_course_review(course_id):
     data = request.get_json(silent=True) or {}
     comment = str(data.get("comment", "")).strip()
-    author = str(data.get("author", "匿名同學")).strip() or "匿名同學"
+    is_anonymous = bool(data.get("isAnonymous", True))
+    raw_author = str(data.get("author", "匿名同學")).strip() or "匿名同學"
+    author = "匿名同學" if is_anonymous else raw_author
     tags = data.get("tags", [])
 
     if not comment:
@@ -811,6 +816,111 @@ def admin_delete_review(review_id):
     return jsonify({"status": "deleted", "id": review_id})
 
 
+@app.route("/api/courses/<course_id>/reviews/<review_id>/report", methods=["POST"])
+def report_course_review(course_id, review_id):
+    data = request.get_json(silent=True) or {}
+    reason = str(data.get("reason", "")).strip()
+    reporter_id = str(data.get("reporterId", "anonymous")).strip() or "anonymous"
+
+    if not reason:
+        return jsonify({"detail": "請選擇或填寫檢舉原因"}), 400
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    exists = c.execute("SELECT 1 FROM reviews WHERE id = ? AND course_id = ?", (review_id, course_id)).fetchone()
+    if not exists:
+        conn.close()
+        return jsonify({"detail": "找不到該則評價"}), 404
+
+    report_id = f"rep_{int(time.time() * 1000)}"
+    created_at = datetime.now().strftime("%Y-%m-%d %H:%M")
+    c.execute('''
+        INSERT INTO review_reports (id, review_id, course_id, reporter_id, reason, status, created_at)
+        VALUES (?, ?, ?, ?, ?, 'pending', ?)
+    ''', (report_id, review_id, course_id, reporter_id, reason, created_at))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "reported", "id": report_id}), 201
+
+
+@app.route("/api/admin/reports", methods=["GET"])
+def get_admin_reports():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute('''
+        SELECT
+            rr.id,
+            rr.review_id,
+            rr.course_id,
+            rr.reporter_id,
+            rr.reason,
+            rr.status,
+            rr.created_at,
+            r.comment AS review_comment,
+            r.author AS review_author,
+            r.dept AS review_dept,
+            r.created_at AS review_date,
+            c.title AS course_title,
+            c.code AS course_code
+        FROM review_reports rr
+        LEFT JOIN reviews r ON rr.review_id = r.id
+        LEFT JOIN courses c ON rr.course_id = c.id
+        ORDER BY
+            CASE WHEN rr.status = 'pending' THEN 0 ELSE 1 END,
+            rr.created_at DESC
+    ''').fetchall()
+    conn.close()
+
+    reports = []
+    pending_count = 0
+    for row in rows:
+        if row["status"] == "pending":
+            pending_count += 1
+        reports.append({
+            "id": row["id"],
+            "reviewId": row["review_id"],
+            "courseId": row["course_id"],
+            "courseCode": row["course_code"] or "",
+            "courseTitle": row["course_title"] or "（課程已刪除）",
+            "reporterId": row["reporter_id"] or "anonymous",
+            "reason": row["reason"],
+            "status": row["status"],
+            "createdAt": row["created_at"],
+            "reviewComment": row["review_comment"] or "（該留言已被刪除）",
+            "reviewAuthor": row["review_author"] or "匿名同學",
+            "reviewDept": row["review_dept"] or "",
+            "reviewDate": row["review_date"] or "",
+        })
+    return jsonify({"pendingCount": pending_count, "reports": reports})
+
+
+@app.route("/api/admin/reports/<report_id>", methods=["PATCH"])
+def resolve_admin_report(report_id):
+    data = request.get_json(silent=True) or {}
+    action = str(data.get("action", "")).strip()  # 'delete_review' 或 'dismiss'
+
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    rep = c.execute("SELECT * FROM review_reports WHERE id = ?", (report_id,)).fetchone()
+    if not rep:
+        conn.close()
+        return jsonify({"detail": "找不到該筆檢舉紀錄"}), 404
+
+    if action == "delete_review":
+        c.execute("DELETE FROM reviews WHERE id = ?", (rep["review_id"],))
+        c.execute("UPDATE review_reports SET status = 'resolved' WHERE review_id = ?", (rep["review_id"],))
+    elif action == "dismiss":
+        c.execute("UPDATE review_reports SET status = 'dismissed' WHERE id = ?", (report_id,))
+    else:
+        conn.close()
+        return jsonify({"detail": "無效的處理動作"}), 400
+
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "ok", "action": action, "id": report_id})
+
+
 # ==================== 登入驗證、師生帳號與個人選課 API ====================
 
 @app.route("/api/auth/login", methods=["POST"])
@@ -854,6 +964,7 @@ def save_user_enrollments(account_id):
     conn.commit()
     conn.close()
     return jsonify({"status": "saved", "count": len(course_ids)})
+
 
 @app.route("/api/users/<account_id>/favorites", methods=["GET"])
 def get_user_favorites(account_id):
@@ -926,6 +1037,7 @@ def toggle_user_favorite(account_id, course_id):
         "favorited": favorited,
         "courseIds": [r[0] for r in rows]
     })
+
 
 @app.route("/api/users/<account_id>/grades", methods=["GET"])
 def get_user_grades(account_id):
