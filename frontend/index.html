@@ -170,27 +170,24 @@
       <div class="flex-1 overflow-y-auto p-4 space-y-5 text-xs">
         <div class="space-y-1">
           <div class="px-3 pb-1 font-garamond uppercase tracking-widest text-[10px] text-taupeMuted font-semibold">CAMPUS MODULES</div>
-          <button type="button" onclick="selectMobileCampusTab('home')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-            <i data-lucide="layout-dashboard" class="w-4 h-4 text-antiqueGold"></i><span>個人首頁</span>
-          </button>
-          <button type="button" onclick="selectMobileCampusTab('catalogue')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-            <i data-lucide="search" class="w-4 h-4 text-antiqueGold"></i><span>課程查詢</span>
-          </button>
-          <button type="button" onclick="selectMobileCampusTab('learning')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-            <i data-lucide="graduation-cap" class="w-4 h-4 text-antiqueGold"></i><span>學習中心</span>
-          </button>
-          <button type="button" onclick="selectMobileCampusTab('library')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-            <i data-lucide="library-big" class="w-4 h-4 text-antiqueGold"></i><span>圖書資源</span>
-          </button>
-          <button type="button" onclick="selectMobileCampusTab('calendar')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-            <i data-lucide="calendar-days" class="w-4 h-4 text-antiqueGold"></i><span>校園行事曆</span>
-          </button>
-          <button type="button" onclick="selectMobileCampusTab('services')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-            <i data-lucide="landmark" class="w-4 h-4 text-antiqueGold"></i><span>校務服務</span>
-          </button>
-          <button type="button" onclick="selectMobileCampusTab('notifications')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-            <i data-lucide="bell" class="w-4 h-4 text-antiqueGold"></i><span>通知中心</span>
-          </button>
+            <button type="button" onclick="selectMobileCampusTab('home')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
+              <i data-lucide="layout-dashboard" class="w-4 h-4 text-antiqueGold"></i><span>個人首頁</span>
+            </button>
+            <button type="button" onclick="selectMobileCampusTab('catalogue')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
+              <i data-lucide="search" class="w-4 h-4 text-antiqueGold"></i><span>課程查詢</span>
+            </button>
+            <button type="button" onclick="selectMobileCampusTab('learning')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
+              <i data-lucide="graduation-cap" class="w-4 h-4 text-antiqueGold"></i><span>學習中心</span>
+            </button>
+            <button type="button" onclick="selectMobileCampusTab('calendar')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
+              <i data-lucide="calendar-days" class="w-4 h-4 text-antiqueGold"></i><span>校園行事曆</span>
+            </button>
+            <button type="button" onclick="selectMobileCampusTab('services')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
+              <i data-lucide="landmark" class="w-4 h-4 text-antiqueGold"></i><span>校務服務</span>
+            </button>
+            <button type="button" onclick="selectMobileCampusTab('notifications')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
+              <i data-lucide="bell" class="w-4 h-4 text-antiqueGold"></i><span>通知中心</span>
+            </button>
         </div>
 
         <div class="pt-3 border-t border-hairline dark:border-darkBorder space-y-1.5">
@@ -221,18 +218,17 @@
   </div>
 
   <!-- 智慧校園主要功能導覽列與容器（電腦版顯示，手機版由上方漢堡選單接管） -->
-  <nav class="cp-nav" aria-label="校園主要功能">
-    <div class="cp-nav-inner">
-      <button type="button" data-cp-tab="home"><i data-lucide="layout-dashboard"></i>個人首頁</button>
-      <button type="button" data-cp-tab="catalogue"><i data-lucide="search"></i>課程查詢</button>
-      <button type="button" data-cp-tab="learning"><i data-lucide="graduation-cap"></i>學習中心</button>
-      <button type="button" data-cp-tab="library"><i data-lucide="library-big"></i>圖書資源</button>
-      <button type="button" data-cp-tab="calendar"><i data-lucide="calendar-days"></i>校園行事曆</button>
-      <button type="button" data-cp-tab="services"><i data-lucide="landmark"></i>校務服務</button>
-      <button type="button" data-cp-tab="notifications"><i data-lucide="bell"></i>通知中心<span id="cp-notice-count"></span></button>
+    <nav class="cp-nav" aria-label="校園主要功能">
+      <div class="cp-nav-inner">
+        <button type="button" data-cp-tab="home"><i data-lucide="layout-dashboard"></i>個人首頁</button>
+        <button type="button" data-cp-tab="catalogue"><i data-lucide="search"></i>課程查詢</button>
+        <button type="button" data-cp-tab="learning"><i data-lucide="graduation-cap"></i>學習中心</button>
+        <button type="button" data-cp-tab="calendar"><i data-lucide="calendar-days"></i>校園行事曆</button>
+        <button type="button" data-cp-tab="services"><i data-lucide="landmark"></i>校務服務</button>
+        <button type="button" data-cp-tab="notifications"><i data-lucide="bell"></i>通知中心<span id="cp-notice-count"></span></button>
     </div>
   </nav>
-  <main id="cp-root" class="cp-shell"></main>
+<main id="cp-root" class="cp-shell"></main>
 
   <!-- ===================================================================== -->
   <!-- 2. 雙線框 Hero 檢索區                                                -->
@@ -684,7 +680,7 @@
   <script src="/static/js/campus-portal.js"></script>
 
   <!-- 手機版漢堡抽屜選單控制與數字徽章同步 -->
-  <script>
+    <script>
     function openMobileMenuDrawer() {
       const drawer = document.getElementById('mobileMenuDrawer');
       const backdrop = document.getElementById('mobileMenuBackdrop');
@@ -738,6 +734,26 @@
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+
+    // 確保在任何分頁點擊「我的收藏」，都會先切回課程查詢再開啟收藏分頁
+    function goToFavoritesFromAnywhere() {
+      const catalogueTabBtn = document.querySelector('.cp-nav [data-cp-tab="catalogue"]');
+      if (catalogueTabBtn) {
+        catalogueTabBtn.click();
+      } else if (typeof switchCampusTab === 'function') {
+        switchCampusTab('catalogue');
+      }
+
+      setTimeout(() => {
+        if (typeof switchCatalogueTab === 'function') {
+          switchCatalogueTab('favorites');
+        }
+        const section = document.getElementById('catalogueSection');
+        if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+
+    window.openFavoritesSection = goToFavoritesFromAnywhere;
   </script>
 </body>
 </html>
