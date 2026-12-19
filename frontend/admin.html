@@ -906,19 +906,21 @@
     function addGradingRow(item = '', percentage = 0, note = '') {
       const container = document.getElementById('gradingRowsContainer');
       const row = document.createElement('div');
-      row.className = 'grid grid-cols-12 gap-2 items-center grading-item-row';
+      // 手機版改成卡片式堆疊，電腦版維持 12 欄並排
+      row.className = 'p-3 sm:p-0 bg-white sm:bg-transparent border sm:border-0 border-hairline rounded-lg sm:rounded-none grid grid-cols-12 gap-2 items-center grading-item-row';
       row.innerHTML = `
-        <input type="text" placeholder="評分項目（如：期中報告）" value="${escapeHtml(item)}" class="col-span-4 px-2.5 py-1.5 rounded-lg bg-white border border-hairline g-item" />
-        <div class="col-span-2 flex items-center gap-1">
+        <input type="text" placeholder="評分項目（如：期中報告）" value="${escapeHtml(item)}" class="col-span-8 sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-white border border-hairline g-item" />
+        <div class="col-span-4 sm:col-span-2 flex items-center gap-1">
           <input type="number" min="0" max="100" step="1" value="${percentage}" oninput="recalcGradingSum()" class="w-full px-2 py-1.5 rounded-lg bg-white border border-hairline font-mono text-right g-pct" />
-          <span class="text-taupeMuted">%</span>
+          <span class="text-taupeMuted shrink-0">%</span>
         </div>
-        <input type="text" placeholder="評量方式補充說明" value="${escapeHtml(note)}" class="col-span-5 px-2.5 py-1.5 rounded-lg bg-white border border-hairline g-note" />
-        <button type="button" onclick="this.parentElement.remove(); recalcGradingSum();" class="col-span-1 text-center text-burgundyAlert hover:underline">移除</button>
+        <input type="text" placeholder="評量方式補充說明" value="${escapeHtml(note)}" class="col-span-10 sm:col-span-5 px-2.5 py-1.5 rounded-lg bg-white border border-hairline g-note" />
+        <button type="button" onclick="this.parentElement.remove(); recalcGradingSum();" class="col-span-2 sm:col-span-1 text-center text-burgundyAlert hover:underline whitespace-nowrap">移除</button>
       `;
       container.appendChild(row);
       recalcGradingSum();
     }
+
 
     function recalcGradingSum() {
       const pctInputs = document.querySelectorAll('#gradingRowsContainer .g-pct');
@@ -944,15 +946,17 @@
     function addWeeklyPlanRow(week = '', topic = '', method = '課堂講授') {
       const container = document.getElementById('weeklyPlanRowsContainer');
       const row = document.createElement('div');
-      row.className = 'grid grid-cols-12 gap-2 items-center weekly-plan-row';
+      // 手機版改成卡片式堆疊，電腦版維持 12 欄並排
+      row.className = 'p-3 sm:p-0 bg-white sm:bg-transparent border sm:border-0 border-hairline rounded-lg sm:rounded-none grid grid-cols-12 gap-2 items-center weekly-plan-row';
       row.innerHTML = `
-        <input type="text" placeholder="第 X 週" value="${escapeHtml(week)}" class="col-span-2 px-2.5 py-1.5 rounded-lg bg-white border border-hairline font-mono w-week" />
-        <input type="text" placeholder="本週教學主題與進度內容" value="${escapeHtml(topic)}" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-white border border-hairline w-topic" />
-        <input type="text" placeholder="教學方式" value="${escapeHtml(method)}" class="col-span-3 px-2.5 py-1.5 rounded-lg bg-white border border-hairline w-method" />
-        <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-center text-burgundyAlert hover:underline">移除</button>
+        <input type="text" placeholder="第 X 週" value="${escapeHtml(week)}" class="col-span-4 sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-white border border-hairline font-mono w-week" />
+        <input type="text" placeholder="教學方式" value="${escapeHtml(method)}" class="col-span-6 sm:col-span-3 sm:order-3 px-2.5 py-1.5 rounded-lg bg-white border border-hairline w-method" />
+        <button type="button" onclick="this.parentElement.remove()" class="col-span-2 sm:col-span-1 sm:order-4 text-center text-burgundyAlert hover:underline whitespace-nowrap">移除</button>
+        <input type="text" placeholder="本週教學主題與進度內容" value="${escapeHtml(topic)}" class="col-span-12 sm:col-span-6 sm:order-2 px-2.5 py-1.5 rounded-lg bg-white border border-hairline w-topic" />
       `;
       container.appendChild(row);
     }
+
 
     function applySampleWeeklyPlan() {
       const wContainer = document.getElementById('weeklyPlanRowsContainer');
