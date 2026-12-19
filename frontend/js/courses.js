@@ -898,7 +898,7 @@ function renderCourses(keepLimit = false) {
               <img src="${c.image || ''}" alt="${c.title}" loading="lazy" onerror="this.style.display='none'" class="w-full h-full object-cover" />
               <div class="absolute inset-0 bg-gradient-to-t from-espresso/65 via-espresso/15 to-transparent"></div>
               <div class="absolute top-3 left-3.5 flex items-center gap-1.5">
-                <span class="px-2.5 py-0.5 rounded bg-estateIvory/95 border border-antiqueGold/50 font-garamond font-bold text-xs text-espresso">${c.semester} · ${c.code}</span>
+                <span class="px-2.5 py-0.5 rounded bg-estateIvory/95 dark:bg-espresso/90 border border-antiqueGold/50 font-garamond font-bold text-xs text-espresso dark:text-champagneCream">${c.semester} · ${c.code}</span>
               </div>
               <div class="absolute top-3 right-3.5">
                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${isCancelled ? 'bg-burgundyAlert text-white' : 'bg-botanicalSage text-white'}">
