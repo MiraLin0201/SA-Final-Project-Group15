@@ -199,7 +199,7 @@ function bindIdleMonitor() {
 
   setInterval(() => {
     if (!state.currentUser) return;
-    const IDLE_LIMIT = 30 * 60 * 1000;
+    const IDLE_LIMIT = 10 * 60 * 1000;
     const elapsed = Date.now() - state.lastActivity;
     const remainSec = Math.max(0, Math.floor((IDLE_LIMIT - elapsed) / 1000));
     const mm = String(Math.floor(remainSec / 60)).padStart(2, '0');
