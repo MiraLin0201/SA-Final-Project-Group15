@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
   <title>國立臺北護理健康大學 · 智慧校園學習整合平台 | NTUNHS Smart Campus</title>
 
   <!-- Tailwind CSS & 自訂色票字型設定 -->
@@ -29,6 +30,15 @@
       .cp-nav {
         display: none !important;
       }
+    }
+
+    /* 修復手機版往下滑時回彈、卡頓或被強制反色 */
+    html, body {
+      color-scheme: light;
+      scroll-behavior: auto !important;
+      scroll-snap-type: none !important;
+      overscroll-behavior-y: none;
+      -webkit-overflow-scrolling: touch;
     }
   </style>
 </head>
@@ -114,7 +124,6 @@
             <span class="whitespace-nowrap">課務管理</span>
             <span id="adminReportBadge" class="hidden ml-1 px-1.5 py-0.2 rounded-full bg-burgundyAlert text-white text-[10px] font-bold">0</span>
           </button>
-
 
           <button
             onclick="openFavoritesSection()"
@@ -680,7 +689,7 @@
   <script src="/static/js/campus-portal.js"></script>
 
   <!-- 手機版漢堡抽屜選單控制與數字徽章同步 -->
-    <script>
+  <script>
     function openMobileMenuDrawer() {
       const drawer = document.getElementById('mobileMenuDrawer');
       const backdrop = document.getElementById('mobileMenuBackdrop');
@@ -732,7 +741,7 @@
       } else if (typeof switchCampusTab === 'function') {
         switchCampusTab(tabName);
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
 
     // 確保在任何分頁點擊「我的收藏」，都會先切回課程查詢再開啟收藏分頁
@@ -749,7 +758,7 @@
           switchCatalogueTab('favorites');
         }
         const section = document.getElementById('catalogueSection');
-        if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (section) section.scrollIntoView({ behavior: 'auto', block: 'start' });
       }, 60);
     }
 
