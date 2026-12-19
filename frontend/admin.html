@@ -34,18 +34,18 @@
 </head>
 <body class="bg-estateIvory text-espresso font-sans min-h-screen flex flex-col">
 
-  <!-- 後台專屬頂部導覽列 -->
+  <!-- 後台專屬頂部導覽列（已修復手機版換行） -->
   <header class="bg-espresso text-white border-b border-white/10 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <span class="px-2.5 py-1 rounded bg-antiqueGold text-white font-mono text-xs tracking-wider font-semibold">ADMIN CONSOLE</span>
-        <h1 class="font-serif text-lg sm:text-xl font-bold tracking-wide">教務處課務管理後台</h1>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+        <span class="px-2.5 py-1 rounded bg-antiqueGold text-white font-mono text-[11px] sm:text-xs tracking-wider font-semibold whitespace-nowrap shrink-0">ADMIN CONSOLE</span>
+        <h1 class="font-serif text-base sm:text-xl font-bold tracking-wide leading-snug">教務處課務管理後台</h1>
       </div>
-      <div class="flex items-center gap-3">
-        <a href="/" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 transition">
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0 w-full sm:w-auto justify-end">
+        <a href="/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 transition whitespace-nowrap">
           <i data-lucide="external-link" class="w-3.5 h-3.5"></i> 預覽學生前台
         </a>
-        <button id="logoutBtn" onclick="logoutAdmin()" class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-burgundyAlert hover:opacity-90 transition">
+        <button id="logoutBtn" onclick="logoutAdmin()" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-burgundyAlert hover:opacity-90 transition whitespace-nowrap">
           <i data-lucide="log-out" class="w-3.5 h-3.5"></i> 登出後台
         </button>
       </div>
@@ -57,7 +57,7 @@
     <div class="w-full max-w-md bg-white border border-hairline rounded-2xl p-8 shadow-sm">
       <div class="font-mono text-xs tracking-widest text-antiqueGoldDark uppercase mb-2">NTUNHS ACADEMIC AFFAIRS</div>
       <h2 class="font-serif text-2xl font-bold mb-2">課務管理者身分驗證</h2>
-      <p class="text-xs text-taupeMuted mb-6 leading-relaxed">此工作台僅限教務處課務管理人員進入，用以匯入全校開課資料與維護師生帳號權限。</p>
+      <p class="text-xs text-taupeMuted mb-6 leading-relaxed">此工作台僅限教務處課務管理人員進入，用以匯入全校開課資料、維護師生帳號權限與審核留言檢舉。</p>
       <form onsubmit="handleAdminLogin(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-medium text-taupeMuted mb-1.5">管理者帳號</label>
@@ -75,15 +75,30 @@
   </main>
 
   <!-- 管理者主工作台 -->
-  <main id="adminWorkspace" class="hidden max-w-7xl w-full mx-auto px-6 py-8 space-y-6">
+  <main id="adminWorkspace" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <!-- 待處理檢舉登入通知橫幅 -->
+    <div id="pendingReportBanner" class="hidden p-4 rounded-xl bg-burgundyAlert/10 border border-burgundyAlert/30 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2 text-burgundyAlert font-semibold">
+        <i data-lucide="bell-ring" class="w-4 h-4 shrink-0"></i>
+        <span id="pendingReportBannerText">提醒：目前有 0 則待處理的留言檢舉，請盡速審核。</span>
+      </div>
+      <button type="button" onclick="switchAdminTab('reports')" class="px-3.5 py-1.5 rounded-lg bg-burgundyAlert text-white font-semibold hover:opacity-90 transition whitespace-nowrap">
+        立即前往審核
+      </button>
+    </div>
+
     <!-- 主功能分頁切換列 -->
     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
-      <div class="inline-flex p-1 rounded-xl bg-champagneCream border border-hairline">
-        <button id="tabBtnCourses" onclick="switchAdminTab('courses')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-espresso text-white transition flex items-center gap-1.5">
+      <div class="inline-flex flex-wrap p-1 rounded-xl bg-champagneCream border border-hairline gap-1 w-full sm:w-auto">
+        <button id="tabBtnCourses" onclick="switchAdminTab('courses')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-espresso text-white transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="book-open" class="w-3.5 h-3.5"></i> 全校課程與大綱管理
         </button>
-        <button id="tabBtnUsers" onclick="switchAdminTab('users')" class="px-4 py-2 rounded-lg text-xs font-semibold text-taupeMuted hover:text-espresso transition flex items-center gap-1.5">
+        <button id="tabBtnUsers" onclick="switchAdminTab('users')" class="px-4 py-2 rounded-lg text-xs font-semibold text-taupeMuted hover:text-espresso transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="users" class="w-3.5 h-3.5"></i> 學生與教師帳號管理
+        </button>
+        <button id="tabBtnReports" onclick="switchAdminTab('reports')" class="px-4 py-2 rounded-lg text-xs font-semibold text-taupeMuted hover:text-espresso transition flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="flag" class="w-3.5 h-3.5"></i> 留言檢舉審核
+          <span id="reportTabBadge" class="hidden ml-0.5 px-1.5 py-0.5 rounded-full bg-burgundyAlert text-white text-[10px] font-bold leading-none">0</span>
         </button>
       </div>
       <div class="text-xs text-taupeMuted font-mono">NTUNHS ROLE-BASED ACCESS CONTROL</div>
@@ -107,56 +122,56 @@
         </div>
       </section>
 
-      <!-- 北護 Excel 課表批次匯入區 -->
-      <section class="bg-white border border-hairline rounded-2xl p-6">
+      <!-- 北護 Excel 課表批次匯入區（已修復按鈕超出框線） -->
+      <section class="bg-white border border-hairline rounded-2xl p-4 sm:p-6">
         <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div>
             <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">BATCH EXCEL IMPORT</span>
-            <h2 class="font-serif text-xl font-bold mt-0.5">北護官方開課 Excel 批次匯入（支援多檔同時上傳）</h2>
+            <h2 class="font-serif text-lg sm:text-xl font-bold mt-0.5">北護官方開課 Excel 批次匯入（支援多檔同時上傳）</h2>
           </div>
         </div>
-        <div class="bg-champagneCream/60 border border-dashed border-antiqueGold/60 rounded-xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="bg-champagneCream/60 border border-dashed border-antiqueGold/60 rounded-xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="text-xs text-taupeMuted space-y-1">
             <p class="font-semibold text-espresso text-sm">請選擇教務系統匯出的 .xls 或 .xlsx 課表檔案</p>
             <p>系統將自動解析「學期、科目代碼、系所代碼與第 4 碼學制（四技／二技／碩士班）」並寫入 SQLite 資料庫。</p>
           </div>
-          <div class="flex items-center gap-3 shrink-0">
-            <input id="excelFileInput" type="file" accept=".xls,.xlsx" multiple class="text-xs file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-espresso file:text-white hover:file:bg-antiqueGoldDark cursor-pointer" />
-            <button onclick="uploadBatchExcel()" class="px-4 py-2 rounded-lg bg-botanicalSage text-white text-xs font-semibold hover:opacity-90 transition shrink-0">
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto shrink-0">
+            <input id="excelFileInput" type="file" accept=".xls,.xlsx" multiple class="w-full sm:w-auto max-w-full text-xs file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-espresso file:text-white hover:file:bg-antiqueGoldDark cursor-pointer" />
+            <button onclick="uploadBatchExcel()" class="w-full sm:w-auto px-4 py-2 rounded-lg bg-botanicalSage text-white text-xs font-semibold hover:opacity-90 transition shrink-0 whitespace-nowrap">
               開始匯入資料庫
             </button>
           </div>
         </div>
-        <div id="importLogBox" class="hidden mt-4 p-4 rounded-xl bg-estateIvory border border-hairline text-xs font-mono space-y-1"></div>
+        <div id="importLogBox" class="hidden mt-4 p-4 rounded-xl bg-estateIvory border border-hairline text-xs font-mono space-y-1 overflow-x-auto"></div>
       </section>
 
-      <!-- 全校課程資料庫維護總表 -->
-      <section class="bg-white border border-hairline rounded-2xl p-6">
+      <!-- 全校課程資料庫維護總表（已修復表格文字直排） -->
+      <section class="bg-white border border-hairline rounded-2xl p-4 sm:p-6">
         <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div>
             <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">COURSE REPOSITORY</span>
-            <h2 class="font-serif text-xl font-bold mt-0.5">全校課程資料庫總表</h2>
+            <h2 class="font-serif text-lg sm:text-xl font-bold mt-0.5">全校課程資料庫總表</h2>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <select id="adminSemesterFilter" onchange="resetAndRenderTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white font-mono">
               <option value="ALL">全部學期</option>
             </select>
-            <select id="adminDeptFilter" onchange="resetAndRenderTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white">
+            <select id="adminDeptFilter" onchange="resetAndRenderTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white max-w-full">
               <option value="ALL">全部系所與學制</option>
             </select>
-            <input id="adminSearchInput" oninput="resetAndRenderTable()" type="text" placeholder="搜尋課名、代碼或教師..." class="px-3 py-2 rounded-lg border border-hairline text-xs w-56" />
+            <input id="adminSearchInput" oninput="resetAndRenderTable()" type="text" placeholder="搜尋課名、代碼或教師..." class="px-3 py-2 rounded-lg border border-hairline text-xs w-full sm:w-56" />
           </div>
         </div>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
+        <div class="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+          <table class="w-full min-w-[780px] text-left border-collapse text-xs">
             <thead>
               <tr class="bg-champagneCream text-taupeMuted border-b border-hairline">
                 <th class="p-3 whitespace-nowrap">學期</th>
                 <th class="p-3 whitespace-nowrap">科目代碼</th>
-                <th class="p-3">課程名稱</th>
-                <th class="p-3">開課系所與學制</th>
-                <th class="p-3">授課教師</th>
+                <th class="p-3 whitespace-nowrap">課程名稱</th>
+                <th class="p-3 whitespace-nowrap">開課系所與學制</th>
+                <th class="p-3 whitespace-nowrap">授課教師</th>
                 <th class="p-3 whitespace-nowrap">計分狀態</th>
                 <th class="p-3 text-right whitespace-nowrap">操作</th>
               </tr>
@@ -168,7 +183,7 @@
         <!-- 分頁與總筆數導覽列 -->
         <div class="mt-4 pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3 text-xs text-taupeMuted">
           <div id="paginationInfo">載入中...</div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <select id="adminPageSize" onchange="resetAndRenderTable()" class="px-2.5 py-1.5 rounded-lg border border-hairline bg-white text-xs">
               <option value="100" selected>每頁 100 筆</option>
               <option value="300">每頁 300 筆</option>
@@ -206,11 +221,11 @@
       </section>
 
       <!-- 新增帳號與從課表同步教師工具列 -->
-      <section class="bg-white border border-hairline rounded-2xl p-6 space-y-4">
+      <section class="bg-white border border-hairline rounded-2xl p-4 sm:p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
             <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">USER & ROLE MANAGEMENT</span>
-            <h2 class="font-serif text-xl font-bold mt-0.5">新增師生帳號或從課表同步教師名單</h2>
+            <h2 class="font-serif text-lg sm:text-xl font-bold mt-0.5">新增師生帳號或從課表同步教師名單</h2>
           </div>
           <button type="button" onclick="syncTeachersFromCourses()" class="px-4 py-2 rounded-lg border border-antiqueGold text-antiqueGoldDark hover:bg-antiqueGold hover:text-white text-xs font-semibold transition flex items-center gap-1.5">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 一鍵從開課課表匯入全校教師帳號
@@ -234,38 +249,72 @@
       </section>
 
       <!-- 全校師生帳號總表 -->
-      <section class="bg-white border border-hairline rounded-2xl p-6">
+      <section class="bg-white border border-hairline rounded-2xl p-4 sm:p-6">
         <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div>
             <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">DIRECTORY</span>
-            <h2 class="font-serif text-xl font-bold mt-0.5">全校師生與管理者帳號名冊</h2>
+            <h2 class="font-serif text-lg sm:text-xl font-bold mt-0.5">全校師生與管理者帳號名冊</h2>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <select id="userRoleFilter" onchange="renderUsersTable()" class="px-3 py-2 rounded-lg border border-hairline text-xs bg-white">
               <option value="ALL">全部身分權限</option>
               <option value="student">在校學生</option>
               <option value="teacher">授課教師</option>
               <option value="admin">課程管理者</option>
             </select>
-            <input id="userSearchInput" oninput="renderUsersTable()" type="text" placeholder="搜尋學號、姓名或系所..." class="px-3 py-2 rounded-lg border border-hairline text-xs w-56" />
+            <input id="userSearchInput" oninput="renderUsersTable()" type="text" placeholder="搜尋學號、姓名或系所..." class="px-3 py-2 rounded-lg border border-hairline text-xs w-full sm:w-56" />
           </div>
         </div>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
+        <div class="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+          <table class="w-full min-w-[780px] text-left border-collapse text-xs">
             <thead>
               <tr class="bg-champagneCream text-taupeMuted border-b border-hairline">
                 <th class="p-3 whitespace-nowrap">身分權限</th>
                 <th class="p-3 whitespace-nowrap">帳號（學號／職編）</th>
                 <th class="p-3 whitespace-nowrap">姓名</th>
-                <th class="p-3">系所／單位</th>
-                <th class="p-3">聯絡信箱</th>
+                <th class="p-3 whitespace-nowrap">系所／單位</th>
+                <th class="p-3 whitespace-nowrap">聯絡信箱</th>
                 <th class="p-3 whitespace-nowrap">帳號狀態</th>
                 <th class="p-3 text-right whitespace-nowrap">管理操作</th>
               </tr>
             </thead>
             <tbody id="adminUsersTbody" class="divide-y divide-hairline"></tbody>
           </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== 分頁三：留言檢舉審核 ==================== -->
+    <div id="panelReports" class="hidden space-y-6">
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white border border-hairline rounded-xl p-5">
+          <div class="text-xs text-taupeMuted">待審核檢舉數</div>
+          <div id="statPendingReports" class="font-serif text-3xl font-bold mt-1 text-burgundyAlert">0</div>
+        </div>
+        <div class="bg-white border border-hairline rounded-xl p-5">
+          <div class="text-xs text-taupeMuted">已刪除違規留言</div>
+          <div id="statResolvedReports" class="font-serif text-3xl font-bold mt-1 text-botanicalSage">0</div>
+        </div>
+        <div class="bg-white border border-hairline rounded-xl p-5">
+          <div class="text-xs text-taupeMuted">累計檢舉總數</div>
+          <div id="statTotalReports" class="font-serif text-3xl font-bold mt-1">0</div>
+        </div>
+      </section>
+
+      <section class="bg-white border border-hairline rounded-2xl p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span class="font-mono text-[11px] tracking-widest text-antiqueGoldDark uppercase">REVIEW MODERATION</span>
+            <h2 class="font-serif text-lg sm:text-xl font-bold mt-0.5">修課評價檢舉審核清單</h2>
+          </div>
+          <button type="button" onclick="loadReports()" class="px-4 py-2 rounded-lg border border-hairline bg-white hover:bg-champagneCream text-xs font-semibold transition flex items-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 重新整理
+          </button>
+        </div>
+
+        <div id="adminReportsContainer" class="space-y-3 text-xs">
+          <div class="p-8 text-center text-taupeMuted">正在載入檢舉紀錄...</div>
         </div>
       </section>
     </div>
@@ -337,7 +386,7 @@
               <h4 class="font-serif font-bold text-sm text-espresso">1. 教師計分方式與配分比例（學生端圓餅圖）</h4>
               <p class="text-[11px] text-taupeMuted">所有評分項目百分比總和必須恰好為 100%。</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <span id="gradingSumBadge" class="px-2.5 py-1 rounded-full font-mono font-semibold text-xs bg-botanicalSage/15 text-botanicalSage">
                 合計：100%
               </span>
@@ -365,7 +414,7 @@
         </div>
 
         <div class="p-4 rounded-xl bg-estateIvory border border-hairline space-y-3">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 class="font-serif font-bold text-sm">4. 逐週教學進度表</h4>
               <p class="text-[11px] text-taupeMuted">設定各週次主題與教學方式（課堂講授、分組討論、實作演練等）。</p>
@@ -401,20 +450,25 @@
     let currentAdminPage = 1;
 
     function switchAdminTab(tab) {
-      const isCourses = tab === 'courses';
-      document.getElementById('panelCourses').classList.toggle('hidden', !isCourses);
-      document.getElementById('panelUsers').classList.toggle('hidden', isCourses);
+      document.getElementById('panelCourses').classList.toggle('hidden', tab !== 'courses');
+      document.getElementById('panelUsers').classList.toggle('hidden', tab !== 'users');
+      document.getElementById('panelReports').classList.toggle('hidden', tab !== 'reports');
 
-      const btnC = document.getElementById('tabBtnCourses');
-      const btnU = document.getElementById('tabBtnUsers');
-      btnC.className = `px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
-        isCourses ? 'bg-espresso text-white' : 'text-taupeMuted hover:text-espresso'
-      }`;
-      btnU.className = `px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
-        !isCourses ? 'bg-espresso text-white' : 'text-taupeMuted hover:text-espresso'
-      }`;
+      const btnMap = {
+        courses: document.getElementById('tabBtnCourses'),
+        users: document.getElementById('tabBtnUsers'),
+        reports: document.getElementById('tabBtnReports')
+      };
+      Object.entries(btnMap).forEach(([key, btn]) => {
+        if (!btn) return;
+        const active = key === tab;
+        btn.className = `px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 whitespace-nowrap ${
+          active ? 'bg-espresso text-white' : 'text-taupeMuted hover:text-espresso'
+        }`;
+      });
 
-      if (!isCourses) loadUsers();
+      if (tab === 'users') loadUsers();
+      if (tab === 'reports') loadReports();
       lucide.createIcons();
     }
 
@@ -430,32 +484,142 @@
           if (adminInfo && adminInfo.name) {
             const titleEl = document.querySelector('header h1');
             if (titleEl) {
-              titleEl.innerHTML = `教務處課務管理後台 <span class="text-xs font-sans font-normal text-antiqueGold ml-2">（${adminInfo.name} · ${adminInfo.accountId}）</span>`;
+              titleEl.innerHTML = `教務處課務管理後台 <span class="text-xs font-sans font-normal text-antiqueGold ml-1 sm:ml-2 inline-block">（${adminInfo.name} · ${adminInfo.accountId}）</span>`;
             }
           }
         } catch (e) {}
         loadCourses();
         loadUsers();
+        loadReports();
       }
       lucide.createIcons();
     }
 
-    function handleAdminLogin(e) {
+    async function handleAdminLogin(e) {
       e.preventDefault();
-      const acc = document.getElementById('adminAccount').value.trim() || 'admin01';
-      sessionStorage.setItem('ntunhs_admin_authed', '1');
-      sessionStorage.setItem('ntunhs_admin_user', JSON.stringify({
-        name: '王教務管理員',
-        accountId: acc,
-        department: '教務處課務組'
-      }));
-      checkAuth();
+      const acc = document.getElementById('adminAccount').value.trim();
+      const pwd = document.getElementById('adminPass').value;
+      if (!acc || !pwd) return alert('請輸入管理者帳號與密碼');
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accountId: acc, password: pwd })
+        });
+        const data = await res.json();
+        if (!res.ok) return alert(data.detail || '帳號或密碼錯誤');
+        if (data.role !== 'admin') return alert('此帳號沒有教務處管理者權限');
+
+        sessionStorage.setItem('ntunhs_admin_authed', '1');
+        sessionStorage.setItem('ntunhs_admin_user', JSON.stringify({
+          name: data.name,
+          accountId: data.accountId,
+          department: data.department
+        }));
+        checkAuth();
+      } catch (err) {
+        alert('登入驗證失敗，請確認後端伺服器是否啟動');
+      }
     }
 
     function logoutAdmin() {
       sessionStorage.removeItem('ntunhs_admin_authed');
       sessionStorage.removeItem('ntunhs_admin_user');
       window.location.href = '/';
+    }
+
+    // ==================== 留言檢舉審核模組 ====================
+    async function loadReports() {
+      const container = document.getElementById('adminReportsContainer');
+      try {
+        const res = await fetch('/api/admin/reports');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '讀取檢舉清單失敗');
+
+        const reports = data.reports || [];
+        const pendingCount = Number(data.pendingCount || 0);
+        const resolvedCount = reports.filter(r => r.status === 'resolved').length;
+
+        document.getElementById('statPendingReports').textContent = pendingCount;
+        document.getElementById('statResolvedReports').textContent = resolvedCount;
+        document.getElementById('statTotalReports').textContent = reports.length;
+
+        const badge = document.getElementById('reportTabBadge');
+        const banner = document.getElementById('pendingReportBanner');
+        if (pendingCount > 0) {
+          badge.textContent = pendingCount;
+          badge.classList.remove('hidden');
+          banner.classList.remove('hidden');
+          document.getElementById('pendingReportBannerText').textContent =
+            `提醒：目前有 ${pendingCount} 則待處理的留言檢舉，請盡速審核。`;
+        } else {
+          badge.classList.add('hidden');
+          banner.classList.add('hidden');
+        }
+
+        if (reports.length === 0) {
+          container.innerHTML = `<div class="p-8 text-center text-taupeMuted">目前尚無任何留言檢舉紀錄。</div>`;
+          return;
+        }
+
+        container.innerHTML = reports.map(rep => {
+          const isPending = rep.status === 'pending';
+          const statusBadge = isPending
+            ? `<span class="px-2.5 py-0.5 rounded-full bg-burgundyAlert/15 text-burgundyAlert font-semibold">待處理</span>`
+            : rep.status === 'resolved'
+              ? `<span class="px-2.5 py-0.5 rounded-full bg-botanicalSage/15 text-botanicalSage font-semibold">已刪留言</span>`
+              : `<span class="px-2.5 py-0.5 rounded-full bg-champagneCream text-taupeMuted font-semibold">已忽略</span>`;
+
+          return `
+            <div class="p-4 rounded-xl border border-hairline bg-estateIvory space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-semibold text-espresso">
+                  ${escapeHtml(rep.courseCode)} ${escapeHtml(rep.courseTitle)}
+                  <span class="text-taupeMuted font-normal ml-1.5">· 檢舉時間 ${escapeHtml(rep.createdAt)}</span>
+                </div>
+                ${statusBadge}
+              </div>
+              <div class="p-3 rounded-lg bg-white border border-hairline text-espresso">
+                <div class="text-[11px] text-taupeMuted mb-1">
+                  被檢舉留言（${escapeHtml(rep.reviewDept)} · ${escapeHtml(rep.reviewAuthor)} ${escapeHtml(rep.reviewDate)}）：
+                </div>
+                <div class="leading-relaxed">${escapeHtml(rep.reviewComment)}</div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span class="text-burgundyAlert font-semibold">檢舉原因：${escapeHtml(rep.reason)}</span>
+                ${isPending ? `
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="handleReportAction('${escapeHtml(rep.id)}', 'delete_review')" class="px-3.5 py-1.5 rounded-lg bg-burgundyAlert text-white font-semibold hover:opacity-90 transition">
+                      刪除該留言
+                    </button>
+                    <button type="button" onclick="handleReportAction('${escapeHtml(rep.id)}', 'dismiss')" class="px-3.5 py-1.5 rounded-lg border border-hairline bg-white hover:bg-champagneCream font-semibold transition">
+                      忽略檢舉
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+        lucide.createIcons();
+      } catch (err) {
+        container.innerHTML = `<div class="p-8 text-center text-burgundyAlert">載入檢舉紀錄失敗：${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function handleReportAction(reportId, action) {
+      const msg = action === 'delete_review' ? '確定要刪除這則被檢舉的留言嗎？' : '確定要忽略這筆檢舉嗎？';
+      if (!confirm(msg)) return;
+
+      const res = await fetch(`/api/admin/reports/${encodeURIComponent(reportId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || '處理失敗');
+      await loadReports();
     }
 
     // ==================== 帳號管理模組 ====================
@@ -498,8 +662,8 @@
             <td class="p-3 whitespace-nowrap">${roleBadgeMap[u.role] || u.role}</td>
             <td class="p-3 font-mono font-semibold whitespace-nowrap">${escapeHtml(u.accountId)}</td>
             <td class="p-3 font-semibold whitespace-nowrap">${escapeHtml(u.name)}</td>
-            <td class="p-3">${escapeHtml(u.department)}</td>
-            <td class="p-3 font-mono text-taupeMuted">${escapeHtml(u.backupEmail)}</td>
+            <td class="p-3 whitespace-nowrap">${escapeHtml(u.department)}</td>
+            <td class="p-3 font-mono text-taupeMuted whitespace-nowrap">${escapeHtml(u.backupEmail)}</td>
             <td class="p-3 whitespace-nowrap">${statusBadge}</td>
             <td class="p-3 text-right whitespace-nowrap space-x-1.5">
               <button onclick="openUserModal('${escapeHtml(u.accountId)}')" class="px-2.5 py-1 rounded border border-antiqueGold text-antiqueGoldDark hover:bg-antiqueGold hover:text-white transition">
@@ -681,9 +845,9 @@
           <tr class="hover:bg-estateIvory/80">
             <td class="p-3 font-mono whitespace-nowrap">${c.semester}</td>
             <td class="p-3 font-mono text-taupeMuted whitespace-nowrap">${c.code}</td>
-            <td class="p-3 font-semibold">${c.title}</td>
-            <td class="p-3">${c.department}</td>
-            <td class="p-3">${c.instructor}</td>
+            <td class="p-3 font-semibold whitespace-nowrap">${c.title}</td>
+            <td class="p-3 whitespace-nowrap">${c.department}</td>
+            <td class="p-3 whitespace-nowrap">${c.instructor}</td>
             <td class="p-3 whitespace-nowrap">${statusBadge}</td>
             <td class="p-3 text-right whitespace-nowrap space-x-1.5">
               <button onclick="openSyllabusModal('${c.id}')" class="px-2.5 py-1 rounded border border-antiqueGold text-antiqueGoldDark hover:bg-antiqueGold hover:text-white transition">
@@ -742,19 +906,21 @@
     function addGradingRow(item = '', percentage = 0, note = '') {
       const container = document.getElementById('gradingRowsContainer');
       const row = document.createElement('div');
-      row.className = 'grid grid-cols-12 gap-2 items-center grading-item-row';
+      // 手機版改成卡片式堆疊，電腦版維持 12 欄並排
+      row.className = 'p-3 sm:p-0 bg-white sm:bg-transparent border sm:border-0 border-hairline rounded-lg sm:rounded-none grid grid-cols-12 gap-2 items-center grading-item-row';
       row.innerHTML = `
-        <input type="text" placeholder="評分項目（如：期中報告）" value="${escapeHtml(item)}" class="col-span-4 px-2.5 py-1.5 rounded-lg bg-white border border-hairline g-item" />
-        <div class="col-span-2 flex items-center gap-1">
+        <input type="text" placeholder="評分項目（如：期中報告）" value="${escapeHtml(item)}" class="col-span-8 sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-white border border-hairline g-item" />
+        <div class="col-span-4 sm:col-span-2 flex items-center gap-1">
           <input type="number" min="0" max="100" step="1" value="${percentage}" oninput="recalcGradingSum()" class="w-full px-2 py-1.5 rounded-lg bg-white border border-hairline font-mono text-right g-pct" />
-          <span class="text-taupeMuted">%</span>
+          <span class="text-taupeMuted shrink-0">%</span>
         </div>
-        <input type="text" placeholder="評量方式補充說明" value="${escapeHtml(note)}" class="col-span-5 px-2.5 py-1.5 rounded-lg bg-white border border-hairline g-note" />
-        <button type="button" onclick="this.parentElement.remove(); recalcGradingSum();" class="col-span-1 text-center text-burgundyAlert hover:underline">移除</button>
+        <input type="text" placeholder="評量方式補充說明" value="${escapeHtml(note)}" class="col-span-10 sm:col-span-5 px-2.5 py-1.5 rounded-lg bg-white border border-hairline g-note" />
+        <button type="button" onclick="this.parentElement.remove(); recalcGradingSum();" class="col-span-2 sm:col-span-1 text-center text-burgundyAlert hover:underline whitespace-nowrap">移除</button>
       `;
       container.appendChild(row);
       recalcGradingSum();
     }
+
 
     function recalcGradingSum() {
       const pctInputs = document.querySelectorAll('#gradingRowsContainer .g-pct');
@@ -780,15 +946,17 @@
     function addWeeklyPlanRow(week = '', topic = '', method = '課堂講授') {
       const container = document.getElementById('weeklyPlanRowsContainer');
       const row = document.createElement('div');
-      row.className = 'grid grid-cols-12 gap-2 items-center weekly-plan-row';
+      // 手機版改成卡片式堆疊，電腦版維持 12 欄並排
+      row.className = 'p-3 sm:p-0 bg-white sm:bg-transparent border sm:border-0 border-hairline rounded-lg sm:rounded-none grid grid-cols-12 gap-2 items-center weekly-plan-row';
       row.innerHTML = `
-        <input type="text" placeholder="第 X 週" value="${escapeHtml(week)}" class="col-span-2 px-2.5 py-1.5 rounded-lg bg-white border border-hairline font-mono w-week" />
-        <input type="text" placeholder="本週教學主題與進度內容" value="${escapeHtml(topic)}" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-white border border-hairline w-topic" />
-        <input type="text" placeholder="教學方式" value="${escapeHtml(method)}" class="col-span-3 px-2.5 py-1.5 rounded-lg bg-white border border-hairline w-method" />
-        <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-center text-burgundyAlert hover:underline">移除</button>
+        <input type="text" placeholder="第 X 週" value="${escapeHtml(week)}" class="col-span-4 sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-white border border-hairline font-mono w-week" />
+        <input type="text" placeholder="教學方式" value="${escapeHtml(method)}" class="col-span-6 sm:col-span-3 sm:order-3 px-2.5 py-1.5 rounded-lg bg-white border border-hairline w-method" />
+        <button type="button" onclick="this.parentElement.remove()" class="col-span-2 sm:col-span-1 sm:order-4 text-center text-burgundyAlert hover:underline whitespace-nowrap">移除</button>
+        <input type="text" placeholder="本週教學主題與進度內容" value="${escapeHtml(topic)}" class="col-span-12 sm:col-span-6 sm:order-2 px-2.5 py-1.5 rounded-lg bg-white border border-hairline w-topic" />
       `;
       container.appendChild(row);
     }
+
 
     function applySampleWeeklyPlan() {
       const wContainer = document.getElementById('weeklyPlanRowsContainer');

@@ -1,3 +1,12 @@
+function escapeReviewHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 const CLIENT_BANNED_WORDS = [
   '幹你', '幹您', '操你', '靠北', '靠杯', '媽的', '他媽', '智障', '白痴', '白癡',
   '腦殘', '低能', '去死', '垃圾老師', '廢物', '神經病', '混蛋', '王八蛋', '畜生',
@@ -396,7 +405,11 @@ function renderDrawerTabContent(course, options = {}) {
 
           <textarea id="rvComment" rows="2" required placeholder="寫下你的修課心得、評分方式或作業建議（請保持理性友善，系統將自動過濾不當字眼）..." class="w-full p-2.5 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder"></textarea>
 
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-xs text-espresso dark:text-champagneCream">
+              <input id="rvAnonymous" type="checkbox" checked class="w-4 h-4 accent-[#4E6354]" />
+              <span>以「匿名同學」發表（隱藏真實姓名）</span>
+            </label>
             <span id="rvProfanityWarning" class="text-[11px] text-burgundyAlert font-medium hidden">偵測到不雅或攻擊性字眼，請修改後再送出！</span>
             <button id="rvSubmitBtn" type="submit" class="ml-auto px-4 py-2 rounded-lg bg-botanicalSage text-white font-medium transition-transform active:scale-95 disabled:opacity-50">
               送出評價並即時更新圖表
@@ -410,7 +423,7 @@ function renderDrawerTabContent(course, options = {}) {
             const editStatus = getReviewEditStatus(r);
             const isEditing = state.editingReviewId === r.id;
             const tagsHtml = (r.tags && r.tags.length)
-              ? `<div class="flex flex-wrap gap-1 pt-1">${r.tags.map(t => `<span class="px-2 py-0.5 rounded-full bg-antiqueGold/10 text-antiqueGoldDark dark:text-antiqueGoldLight text-[10px]">#${t}</span>`).join('')}</div>`
+              ? `<div class="flex flex-wrap gap-1 pt-1">${r.tags.map(t => `<span class="px-2 py-0.5 rounded-full bg-antiqueGold/10 text-antiqueGoldDark dark:text-antiqueGoldLight text-[10px]">#${escapeReviewHtml(t)}</span>`).join('')}</div>`
               : '';
 
             if (isEditing) {
@@ -426,7 +439,7 @@ function renderDrawerTabContent(course, options = {}) {
                     <label>負擔適中<input id="editRvWork-${r.id}" type="number" min="1" max="5" value="${r.workload}" class="w-full mt-1 p-1 rounded bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" /></label>
                     <label>教學清晰<input id="editRvClarity-${r.id}" type="number" min="1" max="5" value="${r.clarity || 5}" class="w-full mt-1 p-1 rounded bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" /></label>
                   </div>
-                  <textarea id="editRvComment-${r.id}" rows="2" class="w-full p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder">${r.comment}</textarea>
+                  <textarea id="editRvComment-${r.id}" rows="2" class="w-full p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder">${escapeReviewHtml(r.comment)}</textarea>
                   <div class="flex justify-end gap-2">
                     <button type="button" onclick="cancelEditReview()" class="px-3 py-1.5 rounded-lg border border-hairline dark:border-darkBorder">取消</button>
                     <button type="button" onclick="saveEditedReview('${r.id}')" class="px-3.5 py-1.5 rounded-lg bg-antiqueGold text-white font-medium">儲存修改</button>
@@ -438,20 +451,22 @@ function renderDrawerTabContent(course, options = {}) {
             return `
               <div class="p-3.5 rounded-xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder text-xs space-y-1.5">
                 <div class="flex flex-wrap items-center justify-between gap-2 text-taupeMuted">
-                  <span>${r.dept} · ${r.author || '匿名同學'}（${r.semester}）<span class="ml-1.5 text-[10px]">${r.date || ''}</span></span>
+                  <span>${escapeReviewHtml(r.dept)} · ${escapeReviewHtml(r.author || '匿名同學')}（${escapeReviewHtml(r.semester)}）<span class="ml-1.5 text-[10px]">${escapeReviewHtml(r.date || '')}</span></span>
                   <span class="text-antiqueGold font-bold">推薦 ${r.rating}★ ｜ 評分友善度 ${r.sweetness}★ ｜ 負擔適中 ${r.workload}★</span>
                 </div>
-                <p class="pt-0.5 leading-relaxed text-espresso dark:text-champagneCream">${r.comment}</p>
+                <p class="pt-0.5 leading-relaxed text-espresso dark:text-champagneCream">${escapeReviewHtml(r.comment)}</p>
                 ${tagsHtml}
-                ${editStatus.canModify ? `
-                  <div class="pt-1.5 mt-1 border-t border-hairline/60 dark:border-darkBorder flex items-center justify-between text-[11px]">
-                    <span class="text-botanicalSage font-medium">${editStatus.remainingText}</span>
-                    <div class="flex items-center gap-2">
+                <div class="pt-1.5 mt-1 border-t border-hairline/60 dark:border-darkBorder flex items-center justify-between text-[11px]">
+                  <span class="${editStatus.canModify ? 'text-botanicalSage font-medium' : 'text-taupeMuted'}">${editStatus.remainingText || ''}</span>
+                  <div class="flex items-center gap-2">
+                    ${editStatus.canModify ? `
                       <button type="button" onclick="startEditReview('${r.id}')" class="px-2.5 py-1 rounded bg-champagneCream dark:bg-darkSurface hover:text-antiqueGold font-medium transition-colors">編輯</button>
                       <button type="button" onclick="deleteCourseReview('${r.id}')" class="px-2.5 py-1 rounded bg-burgundyAlert/10 text-burgundyAlert hover:bg-burgundyAlert hover:text-white font-medium transition-colors">刪除</button>
-                    </div>
+                    ` : `
+                      <button type="button" onclick="reportCourseReview('${r.id}')" class="px-2.5 py-1 rounded border border-hairline dark:border-darkBorder text-taupeMuted hover:text-burgundyAlert hover:border-burgundyAlert/60 font-medium transition-colors">檢舉</button>
+                    `}
                   </div>
-                ` : ''}
+                </div>
               </div>
             `;
           }).join('') : `<div class="p-4 rounded-xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder text-xs text-taupeMuted text-center">目前尚無學生評價紀錄，歡迎成為第一位分享心得的同學！</div>`}
@@ -768,10 +783,14 @@ async function submitCourseReview(event) {
   const selectedTags = Array.from(document.querySelectorAll('#rvTagChips button[data-selected="true"]'))
     .map(btn => btn.dataset.tag);
 
+  const isAnonymousEl = document.getElementById('rvAnonymous');
+  const isAnonymous = isAnonymousEl ? isAnonymousEl.checked : true;
+
   const payload = {
     dept: state.currentUser.department || course.department || '全校學生',
     semester: course.semester || '115-2',
     author: state.currentUser.name || '匿名同學',
+    isAnonymous,
     authorToken: getReviewAuthorToken(),
     rating: Number(document.getElementById('rvRating').value || 5),
     sweetness: Number(document.getElementById('rvSweet').value || 5),
@@ -805,6 +824,75 @@ async function submitCourseReview(event) {
       submitBtn.textContent = '送出評價並即時更新圖表';
     }
   }
+}
+
+async function reportCourseReview(reviewId) {
+  const course = COURSES_DATA.find(c => c.id === state.activeDetailCourseId);
+  if (!course) return;
+
+  const existing = document.getElementById('customReportModal');
+  if (existing) existing.remove();
+
+  const modal = document.createElement('div');
+  modal.id = 'customReportModal';
+  modal.className = 'fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs';
+  modal.innerHTML = `
+    <div class="bg-white dark:bg-darkCard rounded-2xl border border-antiqueGold/60 max-w-md w-full p-6 space-y-4 shadow-2xl text-xs sm:text-sm">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="font-mono text-[10px] tracking-widest text-burgundyAlert uppercase">REPORT REVIEW</div>
+          <h3 class="font-serif font-bold text-lg">檢舉不當修課評價</h3>
+        </div>
+        <button type="button" onclick="document.getElementById('customReportModal').remove()" class="p-1 text-taupeMuted hover:text-espresso">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-taupeMuted mb-1">檢舉原因</label>
+          <select id="reportReasonSelect" class="w-full px-3.5 py-2 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder focus:outline-none focus:border-antiqueGold">
+            <option value="不雅言論或人身攻擊">不雅言論或人身攻擊</option>
+            <option value="廣告、洗版或無關內容">廣告、洗版或無關內容</option>
+            <option value="惡意抹黑或不實資訊">惡意抹黑或不實資訊</option>
+            <option value="其他違規情事">其他違規情事</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-taupeMuted mb-1">補充說明（選填）</label>
+          <textarea id="reportReasonNote" rows="3" placeholder="可簡短說明檢舉原因..." class="w-full px-3.5 py-2 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder focus:outline-none focus:border-antiqueGold"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="document.getElementById('customReportModal').remove()" class="px-4 py-2 rounded-xl border border-hairline dark:border-darkBorder hover:bg-champagneCream/60">取消</button>
+        <button type="button" id="confirmReportBtn" class="px-4 py-2 rounded-xl bg-burgundyAlert text-white font-semibold hover:opacity-90">送出檢舉</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  if (window.lucide) lucide.createIcons({ root: modal });
+
+  modal.querySelector('#confirmReportBtn').onclick = async () => {
+    const baseReason = document.getElementById('reportReasonSelect').value;
+    const note = document.getElementById('reportReasonNote').value.trim();
+    const reason = note ? `${baseReason}（${note}）` : baseReason;
+
+    try {
+      const res = await fetch(`/api/courses/${encodeURIComponent(course.id)}/reviews/${encodeURIComponent(reviewId)}/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reason,
+          reporterId: (state.currentUser && state.currentUser.accountId) || 'anonymous'
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || '檢舉送出失敗');
+      modal.remove();
+      showToast('已收到您的檢舉，系統將通知管理員進行審核。', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
 }
 
 function closeCourseDetail() {
