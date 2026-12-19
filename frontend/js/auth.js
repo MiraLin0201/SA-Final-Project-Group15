@@ -182,11 +182,14 @@ function saveProfileChanges(e) {
 
 function logoutCurrentUser(reasonMsg) {
   state.currentUser = null;
+  state.selectedCourseIds = [];
+  if ('editingReviewId' in state) state.editingReviewId = null;
   closeModal('profileModal');
   closeModal('adminModal');
   updateAllUI();
   showToast(reasonMsg || '已安全登出系統', 'info');
 }
+
 
 function bindIdleMonitor() {
   const reset = () => { state.lastActivity = Date.now(); };
