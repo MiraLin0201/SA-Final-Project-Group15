@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="/static/css/main.css" />
   <link rel="stylesheet" href="/static/css/campus-portal.css" />
 
-  <style>
+    <style>
     /* 手機版與平板寬度隱藏原本佔空間的橫向滑動導覽列，改由漢堡選單統一收納 */
     @media (max-width: 1023px) {
       .cp-nav {
@@ -32,15 +32,43 @@
       }
     }
 
-    /* 修復手機版往下滑時回彈、卡頓或被強制反色 */
-    html, body {
+    /* 修復手機版往下滑時回彈、卡頓或被強制反色，僅用 overflow-x: clip 避免鎖死垂直捲動 */
+    html {
       color-scheme: light;
       scroll-behavior: auto !important;
       scroll-snap-type: none !important;
-      overscroll-behavior-y: none;
+      overflow-x: clip;
+    }
+
+    body {
+      color-scheme: light;
+      scroll-behavior: auto !important;
+      scroll-snap-type: none !important;
       -webkit-overflow-scrolling: touch;
+      overflow-x: clip;
+      max-width: 100%;
+    }
+
+    /* 強制鎖定頁首按鈕為單列橫向對齊，防止圖示跑到文字上方 */
+    #headerFavBtn,
+    #headerTimetableBtn,
+    #authBtn,
+    #adminPanelBtn {
+      flex-direction: row !important;
+      align-items: center !important;
+      flex-wrap: nowrap !important;
+      white-space: nowrap !important;
+    }
+    #headerFavBtn svg,
+    #headerTimetableBtn svg,
+    #authBtn svg,
+    #adminPanelBtn svg {
+      display: inline-block !important;
+      flex-shrink: 0 !important;
     }
   </style>
+
+
 </head>
 <body class="a-intro-running linen-surface bg-estateIvory dark:bg-darkBg text-espresso dark:text-champagneCream min-h-screen flex flex-col transition-colors duration-300 selection:bg-antiqueGold selection:text-white">
 
@@ -765,6 +793,8 @@
     }
 
     // 依登入身分隱藏教師不適用的「預選學分 / 我的收藏 / 預選課表」與「我的收藏課程」分頁
+        // 依登入身分隱藏教師不適用的「預選學分 / 我的收藏 / 預選課表」與「我的收藏課程」分頁
+    // 手機/平板維持 HTML 預設的 `hidden`（收進漢堡選單），這裡只針對教師身分額外切換 `lg:hidden`
     function syncHeaderByRole() {
       const isTeacher = typeof state !== 'undefined' && state && state.currentUser && state.currentUser.role === 'teacher';
 
@@ -776,22 +806,21 @@
       const tabFavBtn = document.getElementById('tabFavoritesBtn');
 
       if (creditPill) {
-        creditPill.classList.toggle('hidden', isTeacher);
         creditPill.classList.toggle('lg:flex', !isTeacher);
+        creditPill.classList.toggle('lg:hidden', isTeacher);
       }
       if (favBtn) {
-        favBtn.classList.toggle('hidden', isTeacher);
         favBtn.classList.toggle('lg:inline-flex', !isTeacher);
+        favBtn.classList.toggle('lg:hidden', isTeacher);
       }
       if (ttBtn) {
-        ttBtn.classList.toggle('hidden', isTeacher);
         ttBtn.classList.toggle('lg:inline-flex', !isTeacher);
+        ttBtn.classList.toggle('lg:hidden', isTeacher);
       }
       if (mFavBtn) mFavBtn.classList.toggle('hidden', isTeacher);
       if (mTtBtn) mTtBtn.classList.toggle('hidden', isTeacher);
       if (tabFavBtn) {
         tabFavBtn.classList.toggle('hidden', isTeacher);
-        // 如果老師原本停留在「我的收藏」分頁，自動切回「全部課程」
         if (isTeacher && state.activeCatalogueTab === 'favorites' && typeof switchCatalogueTab === 'function') {
           switchCatalogueTab('all');
         }
