@@ -62,12 +62,19 @@ function openCourseDetail(id, event, options = {}) {
     </div>
   `;
 
+  const isTeacher = state.currentUser && state.currentUser.role === 'teacher';
   const isSelected = state.selectedCourseIds.includes(c.id);
   document.getElementById('detailDrawerFooter').innerHTML = `
     <span class="text-xs text-taupeMuted">餘額 ${Math.max(0, c.capacity - c.enrolled)} / ${c.capacity} 席</span>
-    <button onclick="toggleCourseSelection('${c.id}'); openCourseDetail('${c.id}', null, { keepTab: true });" class="px-5 py-2 rounded-xl bg-antiqueGold hover:bg-antiqueGoldDark text-white text-xs font-medium transition-transform active:scale-95">
-      ${isSelected ? '移出預選課表' : '加入預選課表'}
-    </button>
+    ${isTeacher ? `
+      <span class="px-4 py-2 rounded-xl bg-champagneCream dark:bg-darkSurface border border-hairline dark:border-darkBorder text-taupeMuted text-xs font-medium">
+        教師帳號僅供查詢
+      </span>
+    ` : `
+      <button onclick="toggleCourseSelection('${c.id}'); openCourseDetail('${c.id}', null, { keepTab: true });" class="px-5 py-2 rounded-xl bg-antiqueGold hover:bg-antiqueGoldDark text-white text-xs font-medium transition-transform active:scale-95">
+        ${isSelected ? '移出預選課表' : '加入預選課表'}
+      </button>
+    `}
   `;
 
   const backdrop = document.getElementById('detailDrawerBackdrop');
@@ -327,6 +334,7 @@ function renderDrawerTabContent(course, options = {}) {
     requestAnimationFrame(() => renderGradingDoughnut(gradingItems));
 
   } else if (state.activeDrawerTab === 'reviews') {
+    const isTeacher = state.currentUser && state.currentUser.role === 'teacher';
     const isRatingSelected = (state.activeTrendMetric || 'rating') === 'rating';
     const avgRating = course.reviews.length
       ? (course.reviews.reduce((s, r) => s + Number(r.rating || 0), 0) / course.reviews.length).toFixed(1)
@@ -370,52 +378,58 @@ function renderDrawerTabContent(course, options = {}) {
           </div>
         </div>
 
-        <form id="newReviewForm" onsubmit="submitCourseReview(event)" class="p-4 sm:p-5 rounded-2xl bg-champagneCream/60 dark:bg-darkCard border border-hairline dark:border-darkBorder space-y-3.5 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-bold text-sm">發表修課評價（需登入帳號）</span>
-            <span class="text-[11px] text-taupeMuted">發表後 3 小時內可修改或刪除；嚴禁不雅攻擊字眼</span>
+        ${isTeacher ? `
+          <div class="p-5 rounded-2xl bg-champagneCream/60 dark:bg-darkSurface border border-hairline dark:border-darkBorder text-center text-xs text-taupeMuted">
+            教師帳號僅供瀏覽修課評價，無法發表評價。
           </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <label class="font-medium">整體推薦 (1-5)
-              <input id="rvRating" type="number" step="0.5" min="1" max="5" value="5" class="w-full mt-1 p-1.5 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-            </label>
-            <label class="font-medium">評分友善度 (1-5)
-              <input id="rvSweet" type="number" step="1" min="1" max="5" value="5" class="w-full mt-1 p-1.5 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-            </label>
-            <label class="font-medium">課程負擔適中度 (1-5)
-              <input id="rvWork" type="number" step="1" min="1" max="5" value="4" class="w-full mt-1 p-1.5 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-            </label>
-            <label class="font-medium">教學清晰度 (1-5)
-              <input id="rvClarity" type="number" step="1" min="1" max="5" value="5" class="w-full mt-1 p-1.5 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-            </label>
-          </div>
-
-          <div class="space-y-1.5">
-            <span class="text-taupeMuted font-medium">課程特色快捷標籤（可複選）：</span>
-            <div id="rvTagChips" class="flex flex-wrap gap-1.5">
-              ${REVIEW_PRESET_TAGS.map(tag => `
-                <button type="button" data-tag="${tag}" data-selected="false" onclick="toggleReviewTagChip(this)"
-                  class="px-2.5 py-1 rounded-full border border-hairline dark:border-darkBorder bg-white dark:bg-darkBg text-[11px] transition-colors">
-                  + ${tag}
-                </button>
-              `).join('')}
+        ` : `
+          <form id="newReviewForm" onsubmit="submitCourseReview(event)" class="p-4 sm:p-5 rounded-2xl bg-champagneCream/60 dark:bg-darkCard border border-hairline dark:border-darkBorder space-y-3.5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-sm">發表修課評價（需登入帳號）</span>
+              <span class="text-[11px] text-taupeMuted">發表後 3 小時內可修改或刪除；嚴禁不雅攻擊字眼</span>
             </div>
-          </div>
 
-          <textarea id="rvComment" rows="2" required placeholder="寫下你的修課心得、評分方式或作業建議（請保持理性友善，系統將自動過濾不當字眼）..." class="w-full p-2.5 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder"></textarea>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <label class="font-medium">整體推薦 (1-5)
+                <input id="rvRating" type="number" step="0.5" min="1" max="5" value="5" class="w-full mt-1 p-1.5 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+              </label>
+              <label class="font-medium">評分友善度 (1-5)
+                <input id="rvSweet" type="number" step="1" min="1" max="5" value="5" class="w-full mt-1 p-1.5 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+              </label>
+              <label class="font-medium">課程負擔適中度 (1-5)
+                <input id="rvWork" type="number" step="1" min="1" max="5" value="4" class="w-full mt-1 p-1.5 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+              </label>
+              <label class="font-medium">教學清晰度 (1-5)
+                <input id="rvClarity" type="number" step="1" min="1" max="5" value="5" class="w-full mt-1 p-1.5 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+              </label>
+            </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-xs text-espresso dark:text-champagneCream">
-              <input id="rvAnonymous" type="checkbox" checked class="w-4 h-4 accent-[#4E6354]" />
-              <span>以「匿名同學」發表（隱藏真實姓名）</span>
-            </label>
-            <span id="rvProfanityWarning" class="text-[11px] text-burgundyAlert font-medium hidden">偵測到不雅或攻擊性字眼，請修改後再送出！</span>
-            <button id="rvSubmitBtn" type="submit" class="ml-auto px-4 py-2 rounded-lg bg-botanicalSage text-white font-medium transition-transform active:scale-95 disabled:opacity-50">
-              送出評價並即時更新圖表
-            </button>
-          </div>
-        </form>
+            <div class="space-y-1.5">
+              <span class="text-taupeMuted font-medium">課程特色快捷標籤（可複選）：</span>
+              <div id="rvTagChips" class="flex flex-wrap gap-1.5">
+                ${REVIEW_PRESET_TAGS.map(tag => `
+                  <button type="button" data-tag="${tag}" data-selected="false" onclick="toggleReviewTagChip(this)"
+                    class="px-2.5 py-1 rounded-full border border-hairline dark:border-darkBorder bg-white dark:bg-darkBg text-[11px] transition-colors">
+                    + ${tag}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <textarea id="rvComment" rows="2" required placeholder="寫下你的修課心得、評分方式或作業建議（請保持理性友善，系統將自動過濾不當字眼）..." class="w-full p-2.5 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder"></textarea>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-xs text-espresso dark:text-champagneCream">
+                <input id="rvAnonymous" type="checkbox" checked class="w-4 h-4 accent-[#4E6354]" />
+                <span>以「匿名同學」發表（隱藏真實姓名）</span>
+              </label>
+              <span id="rvProfanityWarning" class="text-[11px] text-burgundyAlert font-medium hidden">偵測到不雅或攻擊性字眼，請修改後再送出！</span>
+              <button id="rvSubmitBtn" type="submit" class="ml-auto px-4 py-2 rounded-lg bg-botanicalSage text-white font-medium transition-transform active:scale-95 disabled:opacity-50">
+                送出評價並即時更新圖表
+              </button>
+            </div>
+          </form>
+        `}
 
         <div class="space-y-2.5">
           <div class="font-serif font-bold text-sm">修課學生評價紀錄（${course.reviews.length} 則）</div>
@@ -757,6 +771,10 @@ async function submitCourseReview(event) {
   if (!state.currentUser) {
     showToast('請先登入帳號後再發表修課評價', 'error');
     handleAuthClick();
+    return;
+  }
+  if (state.currentUser.role === 'teacher') {
+    showToast('教師帳號無法發表課程評價', 'info');
     return;
   }
 
