@@ -67,7 +67,7 @@
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5">
       <div class="flex items-center justify-between gap-2 sm:gap-3">
 
-        <!-- 左側：手機版顯示漢堡按鈕；電腦版顯示學分進度與 30 分鐘 Session 閒置計時 -->
+        <!-- 左側：手機版顯示漢堡按鈕；電腦版顯示學分進度與 10 分鐘 Session 閒置計時 -->
         <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <!-- 手機版漢堡選單按鈕 -->
           <button
@@ -81,7 +81,7 @@
           </button>
 
           <!-- 電腦版學分膠囊 -->
-          <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-champagneCream/80 dark:bg-darkCard border border-hairline dark:border-darkBorder whitespace-nowrap">
+          <div id="headerCreditPill" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-champagneCream/80 dark:bg-darkCard border border-hairline dark:border-darkBorder whitespace-nowrap">
             <span class="w-1.5 h-1.5 rounded-full bg-botanicalSage"></span>
             <span class="text-xs text-taupeMuted dark:text-antiqueGoldLight">預選學分</span>
             <span id="headerCreditCount" class="font-garamond font-bold text-base leading-none">0.0</span>
@@ -126,6 +126,7 @@
           </button>
 
           <button
+            id="headerFavBtn"
             onclick="openFavoritesSection()"
             class="hidden md:inline-flex group items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder hover:border-antiqueGold text-espresso dark:text-champagneCream text-xs font-medium transition-all whitespace-nowrap shrink-0"
             title="檢視我的收藏課程"
@@ -136,6 +137,7 @@
           </button>
 
           <button
+            id="headerTimetableBtn"
             onclick="openTimetableDrawer()"
             class="hidden md:inline-flex group items-center gap-1.5 px-3 py-1.5 rounded-full bg-espresso dark:bg-darkSurface border border-transparent dark:border-darkBorder hover:bg-antiqueGold text-white text-xs font-medium transition-all whitespace-nowrap shrink-0"
           >
@@ -201,11 +203,11 @@
 
         <div class="pt-3 border-t border-hairline dark:border-darkBorder space-y-1.5">
           <div class="px-3 pb-1 font-garamond uppercase tracking-widest text-[10px] text-taupeMuted font-semibold">MY TOOLS</div>
-          <button type="button" onclick="closeMobileMenuDrawer(); openFavoritesSection();" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder font-medium">
+          <button id="mobileFavBtn" type="button" onclick="closeMobileMenuDrawer(); openFavoritesSection();" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder font-medium">
             <span class="inline-flex items-center gap-2.5"><i data-lucide="bookmark" class="w-4 h-4 text-antiqueGold"></i>我的收藏課程</span>
             <span id="mobileFavBadgeCount" class="px-2 py-0.5 rounded-full bg-champagneCream dark:bg-darkSurface text-antiqueGold font-garamond font-bold">0</span>
           </button>
-          <button type="button" onclick="closeMobileMenuDrawer(); openTimetableDrawer();" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-espresso text-white font-medium">
+          <button id="mobileTimetableBtn" type="button" onclick="closeMobileMenuDrawer(); openTimetableDrawer();" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-espresso text-white font-medium">
             <span class="inline-flex items-center gap-2.5"><i data-lucide="calendar-days" class="w-4 h-4 text-antiqueGoldLight"></i>個人預選週課表</span>
             <span id="mobilePlannerBadgeCount" class="px-2 py-0.5 rounded-full bg-antiqueGold text-white font-garamond font-bold">0</span>
           </button>
@@ -762,7 +764,44 @@
       }, 60);
     }
 
-    window.openFavoritesSection = goToFavoritesFromAnywhere;
+  
+  // 依登入身分隱藏教師不適用的「預選學分 / 我的收藏 / 預選課表」與「我的收藏課程」分頁
+    function syncHeaderByRole() {
+      const isTeacher = typeof state !== 'undefined' && state && state.currentUser && state.currentUser.role === 'teacher';
+
+      const creditPill = document.getElementById('headerCreditPill');
+      const favBtn = document.getElementById('headerFavBtn');
+      const ttBtn = document.getElementById('headerTimetableBtn');
+      const mFavBtn = document.getElementById('mobileFavBtn');
+      const mTtBtn = document.getElementById('mobileTimetableBtn');
+      const tabFavBtn = document.getElementById('tabFavoritesBtn');
+
+      if (creditPill) {
+        creditPill.classList.toggle('hidden', isTeacher);
+        creditPill.classList.toggle('md:flex', !isTeacher);
+      }
+      if (favBtn) {
+        favBtn.classList.toggle('hidden', isTeacher);
+        favBtn.classList.toggle('md:inline-flex', !isTeacher);
+      }
+      if (ttBtn) {
+        ttBtn.classList.toggle('hidden', isTeacher);
+        ttBtn.classList.toggle('md:inline-flex', !isTeacher);
+      }
+      if (mFavBtn) mFavBtn.classList.toggle('hidden', isTeacher);
+      if (mTtBtn) mTtBtn.classList.toggle('hidden', isTeacher);
+      if (tabFavBtn) {
+        tabFavBtn.classList.toggle('hidden', isTeacher);
+        // 如果老師原本停留在「我的收藏」分頁，自動切回「全部課程」
+        if (isTeacher && state.activeCatalogueTab === 'favorites' && typeof switchCatalogueTab === 'function') {
+          switchCatalogueTab('all');
+        }
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => setTimeout(syncHeaderByRole, 150));
+    window.syncHeaderByRole = syncHeaderByRole;
+
   </script>
 </body>
 </html>
