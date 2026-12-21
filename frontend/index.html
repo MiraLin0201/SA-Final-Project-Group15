@@ -620,10 +620,11 @@
         <div>
           <label class="block text-taupeMuted mb-1">隨機驗證碼（點擊圖片可刷新）</label>
           <div class="flex items-center gap-2.5">
-            <input id="loginCaptchaInput" type="text" required maxlength="4" placeholder="輸入右側 4 碼" class="flex-1 px-3.5 py-2 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder font-mono uppercase" />
+            <input id="loginCaptchaInput" type="text" required maxlength="4" placeholder="輸入右側 4 碼" class="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder font-mono uppercase" />
             <canvas id="captchaCanvas" width="120" height="40" onclick="generateCaptcha()" class="cursor-pointer rounded-lg border border-antiqueGold/50 shrink-0" title="點擊重新產生驗證碼"></canvas>
           </div>
         </div>
+
         <button type="submit" class="w-full py-2.5 rounded-xl bg-antiqueGold hover:bg-antiqueGoldDark text-white font-medium transition-colors">
           驗證並登入系統
         </button>
