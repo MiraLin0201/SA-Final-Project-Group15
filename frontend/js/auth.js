@@ -150,6 +150,7 @@ async function submitLogin(e) {
 
   closeModal('loginModal');
   updateAllUI();
+  if (typeof syncHeaderByRole === 'function') syncHeaderByRole();
   showToast(`歡迎登入，${found.name}（${found.role.toUpperCase()}）`, 'success');
   checkPendingAdminReports();
 }
@@ -187,6 +188,7 @@ function logoutCurrentUser(reasonMsg) {
   closeModal('profileModal');
   closeModal('adminModal');
   updateAllUI();
+  if (typeof syncHeaderByRole === 'function') syncHeaderByRole();
   showToast(reasonMsg || '已安全登出系統', 'info');
 }
 

@@ -168,6 +168,11 @@ function openFavoritesSection() {
 async function toggleCourseFavorite(courseId, event) {
   if (event) event.stopPropagation();
 
+  if (state.currentUser && state.currentUser.role === 'teacher') {
+    showToast('教師帳號僅供查詢課程與管理授課大綱，無法收藏課程', 'info');
+    return;
+  }
+
   if (!state.currentUser || !state.currentUser.accountId) {
     showToast('請先登入 ePortfolio 帳號，即可將收藏課程同步儲存至雲端資料庫', 'error');
     if (typeof openModal === 'function') {
@@ -876,6 +881,7 @@ function renderCourses(keepLimit = false) {
 
   if (!keepLimit) visibleCourseLimit = 24;
 
+  const isTeacher = state.currentUser && state.currentUser.role === 'teacher';
   const fullList = getFilteredCourses();
   const list = fullList.slice(0, visibleCourseLimit);
   document.getElementById('resultCounter').innerHTML = `共收錄 <strong class="font-garamond text-base font-bold">${fullList.length}</strong> 門課程（目前顯示 ${list.length} 門）`;
@@ -938,22 +944,28 @@ function renderCourses(keepLimit = false) {
               <span>餘額 ${Math.max(0, remaining)} 席</span>
             </div>
             <div class="flex gap-2 relative z-10">
-              <button
-                onclick="toggleCourseFavorite('${c.id}', event)"
-                class="px-3 py-2 rounded-lg border font-medium inline-flex items-center gap-1 transition-colors ${
-                  isFavorited
-                    ? 'bg-amber-50 dark:bg-amber-950/40 border-antiqueGold text-antiqueGold'
-                    : 'border-hairline dark:border-darkBorder hover:border-antiqueGold text-espresso dark:text-stone-200'
-                }"
-                title="${isFavorited ? '取消收藏' : '收藏課程'}"
-              >
-                <i data-lucide="${isFavorited ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5 text-antiqueGold"></i>
-                <span>${isFavorited ? '已收藏' : '收藏課程'}</span>
+              ${!isTeacher ? `
+                <button
+                  onclick="toggleCourseFavorite('${c.id}', event)"
+                  class="px-3 py-2 rounded-lg border font-medium inline-flex items-center gap-1 transition-colors ${
+                    isFavorited
+                      ? 'bg-amber-50 dark:bg-amber-950/40 border-antiqueGold text-antiqueGold'
+                      : 'border-hairline dark:border-darkBorder hover:border-antiqueGold text-espresso dark:text-stone-200'
+                  }"
+                  title="${isFavorited ? '取消收藏' : '收藏課程'}"
+                >
+                  <i data-lucide="${isFavorited ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5 text-antiqueGold"></i>
+                  <span>${isFavorited ? '已收藏' : '收藏課程'}</span>
+                </button>
+              ` : ''}
+              <button onclick="openCourseDetail('${c.id}', event)" class="${isTeacher ? 'flex-1' : ''} px-3 py-2 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold font-medium">
+                ${isTeacher ? '查看課程大綱' : '大綱'}
               </button>
-              <button onclick="openCourseDetail('${c.id}', event)" class="px-3 py-2 rounded-lg border border-hairline dark:border-darkBorder hover:border-antiqueGold font-medium">大綱</button>
-              <button onclick="toggleCourseSelection('${c.id}', event)" ${isCancelled || (remaining <= 0 && !isSelected) ? 'disabled' : ''} class="flex-1 py-2 rounded-lg font-medium text-white ${isSelected ? 'bg-botanicalSage' : isCancelled || remaining <= 0 ? 'bg-taupeMuted/40 cursor-not-allowed' : 'bg-antiqueGold hover:bg-antiqueGoldDark'}">
-                ${isSelected ? '✓ 已在課表' : isCancelled ? '已停開' : remaining <= 0 ? '已滿' : '+ 預選'}
-              </button>
+              ${!isTeacher ? `
+                <button onclick="toggleCourseSelection('${c.id}', event)" ${isCancelled || (remaining <= 0 && !isSelected) ? 'disabled' : ''} class="flex-1 py-2 rounded-lg font-medium text-white ${isSelected ? 'bg-botanicalSage' : isCancelled || remaining <= 0 ? 'bg-taupeMuted/40 cursor-not-allowed' : 'bg-antiqueGold hover:bg-antiqueGoldDark'}">
+                  ${isSelected ? '✓ 已在課表' : isCancelled ? '已停開' : remaining <= 0 ? '已滿' : '+ 預選'}
+                </button>
+              ` : ''}
             </div>
           </div>
         </article>
@@ -993,12 +1005,16 @@ function renderCourses(keepLimit = false) {
                   ${formatScheduleText(c.schedule) || '時間未定'} ${c.location ? `· ${c.location}` : ''}
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <button onclick="toggleCourseFavorite('${c.id}', event)" class="px-2.5 py-1 rounded-lg border text-[11px] ${isFavorited ? 'border-antiqueGold bg-amber-50 dark:bg-amber-950/40 text-antiqueGold font-semibold' : 'border-hairline dark:border-darkBorder'}">
-                    ${isFavorited ? '★ 已收藏' : '☆ 收藏'}
-                  </button>
-                  <button onclick="toggleCourseSelection('${c.id}', event)" class="px-3 py-1 rounded-lg bg-antiqueGold text-white text-[11px] font-medium">
-                    ${isSelected ? '✓ 已選' : '+ 加入'}
-                  </button>
+                  ${!isTeacher ? `
+                    <button onclick="toggleCourseFavorite('${c.id}', event)" class="px-2.5 py-1 rounded-lg border text-[11px] ${isFavorited ? 'border-antiqueGold bg-amber-50 dark:bg-amber-950/40 text-antiqueGold font-semibold' : 'border-hairline dark:border-darkBorder'}">
+                      ${isFavorited ? '★ 已收藏' : '☆ 收藏'}
+                    </button>
+                    <button onclick="toggleCourseSelection('${c.id}', event)" class="px-3 py-1 rounded-lg bg-antiqueGold text-white text-[11px] font-medium">
+                      ${isSelected ? '✓ 已選' : '+ 加入'}
+                    </button>
+                  ` : `
+                    <span class="px-2.5 py-1 rounded-lg bg-champagneCream/70 dark:bg-darkSurface text-taupeMuted text-[11px]">僅供查詢</span>
+                  `}
                 </div>
               </div>
             </div>
@@ -1056,10 +1072,14 @@ function renderCourses(keepLimit = false) {
                   <td class="py-3 px-2.5 text-center font-bold whitespace-nowrap">${c.credits.toFixed(1)}</td>
                   <td class="py-3 px-2.5 text-center whitespace-nowrap">★ ${avgScore}</td>
                   <td class="py-3 pl-2.5 pr-4 text-right whitespace-nowrap space-x-1.5">
-                    <button onclick="toggleCourseFavorite('${c.id}', event)" class="px-2.5 py-1.5 rounded-lg border ${isFavorited ? 'border-antiqueGold bg-amber-50 dark:bg-amber-950/40 text-antiqueGold font-semibold' : 'border-hairline dark:border-darkBorder hover:border-antiqueGold'}">
-                      ${isFavorited ? '★ 已收藏' : '☆ 收藏'}
-                    </button>
-                    <button onclick="toggleCourseSelection('${c.id}', event)" class="px-3 py-1.5 rounded-lg bg-antiqueGold text-white font-medium">${isSelected ? '✓ 已選' : '+ 加入'}</button>
+                    ${!isTeacher ? `
+                      <button onclick="toggleCourseFavorite('${c.id}', event)" class="px-2.5 py-1.5 rounded-lg border ${isFavorited ? 'border-antiqueGold bg-amber-50 dark:bg-amber-950/40 text-antiqueGold font-semibold' : 'border-hairline dark:border-darkBorder hover:border-antiqueGold'}">
+                        ${isFavorited ? '★ 已收藏' : '☆ 收藏'}
+                      </button>
+                      <button onclick="toggleCourseSelection('${c.id}', event)" class="px-3 py-1.5 rounded-lg bg-antiqueGold text-white font-medium">${isSelected ? '✓ 已選' : '+ 加入'}</button>
+                    ` : `
+                      <span class="px-3 py-1.5 rounded-lg bg-champagneCream/70 dark:bg-darkSurface text-taupeMuted text-xs">僅供查詢</span>
+                    `}
                   </td>
                 </tr>
               `;
