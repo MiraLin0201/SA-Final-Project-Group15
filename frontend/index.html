@@ -25,8 +25,8 @@
   <link rel="stylesheet" href="/static/css/campus-portal.css" />
 
   <style>
-    /* 手機版隱藏原本佔空間的橫向滑動導覽列，改由漢堡選單統一收納 */
-    @media (max-width: 767px) {
+    /* 手機版與平板寬度隱藏原本佔空間的橫向滑動導覽列，改由漢堡選單統一收納 */
+    @media (max-width: 1023px) {
       .cp-nav {
         display: none !important;
       }
@@ -61,19 +61,19 @@
   <button class="a-skip" id="a-intro-skip" aria-label="略過開場動畫">略過動畫 ↗</button>
 
   <!-- ===================================================================== -->
-  <!-- 1. 置中對稱式古典頁首（手機版單列漢堡選單＋電腦版三欄對稱）             -->
+  <!-- 1. 置中對稱式古典頁首（手機/平板漢堡選單＋寬螢幕三欄對稱）               -->
   <!-- ===================================================================== -->
   <header class="sticky top-0 z-30 bg-estateIvory/95 dark:bg-darkBg/95 backdrop-blur-md border-b border-hairline dark:border-darkBorder">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5">
       <div class="flex items-center justify-between gap-2 sm:gap-3">
 
-        <!-- 左側：手機版顯示漢堡按鈕；電腦版顯示學分進度與 10 分鐘 Session 閒置計時 -->
+        <!-- 左側：手機與平板顯示漢堡按鈕；寬螢幕顯示學分進度與 10 分鐘 Session 閒置計時 -->
         <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          <!-- 手機版漢堡選單按鈕 -->
+          <!-- 手機與平板漢堡選單按鈕 -->
           <button
             type="button"
             onclick="openMobileMenuDrawer()"
-            class="md:hidden p-2 rounded-xl border border-hairline dark:border-darkBorder bg-white dark:bg-darkCard hover:border-antiqueGold text-espresso dark:text-champagneCream transition-colors"
+            class="lg:hidden p-2 rounded-xl border border-hairline dark:border-darkBorder bg-white dark:bg-darkCard hover:border-antiqueGold text-espresso dark:text-champagneCream transition-colors"
             title="開啟功能選單"
             aria-label="開啟功能選單"
           >
@@ -81,14 +81,14 @@
           </button>
 
           <!-- 電腦版學分膠囊 -->
-          <div id="headerCreditPill" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-champagneCream/80 dark:bg-darkCard border border-hairline dark:border-darkBorder whitespace-nowrap">
-            <span class="w-1.5 h-1.5 rounded-full bg-botanicalSage"></span>
+          <div id="headerCreditPill" class="hidden lg:flex flex-nowrap items-center gap-2 px-3 py-1.5 rounded-full bg-champagneCream/80 dark:bg-darkCard border border-hairline dark:border-darkBorder whitespace-nowrap">
+            <span class="w-1.5 h-1.5 rounded-full bg-botanicalSage shrink-0"></span>
             <span class="text-xs text-taupeMuted dark:text-antiqueGoldLight">預選學分</span>
             <span id="headerCreditCount" class="font-garamond font-bold text-base leading-none">0.0</span>
             <span class="text-[11px] text-taupeMuted">/ 25.0</span>
           </div>
-          <div id="sessionIdleIndicator" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-hairline dark:border-darkBorder text-[11px] font-mono text-taupeMuted whitespace-nowrap" title="超過 30 分鐘未操作將自動登出">
-            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-botanicalSage"></i>
+          <div id="sessionIdleIndicator" class="hidden lg:inline-flex flex-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full border border-hairline dark:border-darkBorder text-[11px] font-mono text-taupeMuted whitespace-nowrap" title="超過 10 分鐘未操作將自動登出">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-botanicalSage shrink-0"></i>
             <span id="idleCountdownText">10:00</span>
           </div>
         </div>
@@ -103,11 +103,11 @@
           </h1>
         </div>
 
-        <!-- 右側：電腦版完整按鈕群；手機版精簡只留登入/帳號鈕（其餘收納進漢堡選單） -->
+        <!-- 右側：寬螢幕完整按鈕群；手機與平板精簡只留登入/帳號鈕（其餘收納進漢堡選單） -->
         <div class="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
           <button
             onclick="toggleTheme()"
-            class="hidden md:inline-flex p-2 rounded-full border border-hairline dark:border-darkBorder bg-white dark:bg-darkCard hover:border-antiqueGold transition-colors shrink-0"
+            class="hidden lg:inline-flex p-2 rounded-full border border-hairline dark:border-darkBorder bg-white dark:bg-darkCard hover:border-antiqueGold transition-colors shrink-0"
             title="切換深色／淺色模式"
             aria-label="切換深色或淺色模式"
           >
@@ -118,7 +118,7 @@
           <button
             id="adminPanelBtn"
             onclick="openAdminModal()"
-            class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-botanicalSage hover:bg-botanicalSageDark text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            class="hidden flex-nowrap items-center gap-1.5 px-3 py-1.5 rounded-full bg-botanicalSage hover:bg-botanicalSageDark text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
           >
             <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 shrink-0"></i>
             <span class="whitespace-nowrap">課務管理</span>
@@ -128,7 +128,7 @@
           <button
             id="headerFavBtn"
             onclick="openFavoritesSection()"
-            class="hidden md:inline-flex group items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder hover:border-antiqueGold text-espresso dark:text-champagneCream text-xs font-medium transition-all whitespace-nowrap shrink-0"
+            class="hidden lg:inline-flex flex-nowrap group items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder hover:border-antiqueGold text-espresso dark:text-champagneCream text-xs font-medium transition-all whitespace-nowrap shrink-0"
             title="檢視我的收藏課程"
           >
             <i data-lucide="bookmark" class="w-3.5 h-3.5 text-antiqueGold shrink-0"></i>
@@ -139,7 +139,7 @@
           <button
             id="headerTimetableBtn"
             onclick="openTimetableDrawer()"
-            class="hidden md:inline-flex group items-center gap-1.5 px-3 py-1.5 rounded-full bg-espresso dark:bg-darkSurface border border-transparent dark:border-darkBorder hover:bg-antiqueGold text-white text-xs font-medium transition-all whitespace-nowrap shrink-0"
+            class="hidden lg:inline-flex flex-nowrap group items-center gap-1.5 px-3 py-1.5 rounded-full bg-espresso dark:bg-darkSurface border border-transparent dark:border-darkBorder hover:bg-antiqueGold text-white text-xs font-medium transition-all whitespace-nowrap shrink-0"
           >
             <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-antiqueGoldLight group-hover:text-white shrink-0"></i>
             <span class="whitespace-nowrap">預選課表</span>
@@ -149,7 +149,7 @@
           <button
             id="authBtn"
             onclick="handleAuthClick()"
-            class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-antiqueGold hover:bg-antiqueGoldDark text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            class="inline-flex flex-nowrap items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-antiqueGold hover:bg-antiqueGoldDark text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
           >
             <i data-lucide="user-check" class="w-3.5 h-3.5 shrink-0"></i>
             <span id="authBtnText" class="whitespace-nowrap">登入</span>
@@ -161,9 +161,9 @@
   </header>
 
   <!-- ===================================================================== -->
-  <!-- 手機版左側漢堡抽屜選單（整合 7 大校園模組 + 個人工具 + 主題切換）       -->
+  <!-- 手機與平板左側漢堡抽屜選單（整合 6 大校園模組 + 個人工具 + 主題切換）     -->
   <!-- ===================================================================== -->
-  <div id="mobileMenuDrawer" class="fixed inset-0 z-50 hidden md:hidden">
+  <div id="mobileMenuDrawer" class="fixed inset-0 z-50 hidden lg:hidden">
     <div id="mobileMenuBackdrop" onclick="closeMobileMenuDrawer()" class="drawer-backdrop fixed inset-0 bg-black/55 backdrop-blur-xs opacity-0"></div>
     <aside id="mobileMenuPanel" class="drawer-panel fixed top-0 left-0 bottom-0 w-72 max-w-[82vw] bg-estateIvory dark:bg-darkBg border-r border-antiqueGold/40 shadow-2xl -translate-x-full flex flex-col z-50">
       <!-- 抽屜頂部 -->
@@ -177,28 +177,28 @@
         </button>
       </div>
 
-      <!-- 抽屜內容：7 大功能分頁 + 快捷個人工具 -->
+      <!-- 抽屜內容：功能分頁 + 快捷個人工具 -->
       <div class="flex-1 overflow-y-auto p-4 space-y-5 text-xs">
         <div class="space-y-1">
           <div class="px-3 pb-1 font-garamond uppercase tracking-widest text-[10px] text-taupeMuted font-semibold">CAMPUS MODULES</div>
-            <button type="button" onclick="selectMobileCampusTab('home')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-              <i data-lucide="layout-dashboard" class="w-4 h-4 text-antiqueGold"></i><span>個人首頁</span>
-            </button>
-            <button type="button" onclick="selectMobileCampusTab('catalogue')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-              <i data-lucide="search" class="w-4 h-4 text-antiqueGold"></i><span>課程查詢</span>
-            </button>
-            <button type="button" onclick="selectMobileCampusTab('learning')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-              <i data-lucide="graduation-cap" class="w-4 h-4 text-antiqueGold"></i><span>學習中心</span>
-            </button>
-            <button type="button" onclick="selectMobileCampusTab('calendar')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-              <i data-lucide="calendar-days" class="w-4 h-4 text-antiqueGold"></i><span>校園行事曆</span>
-            </button>
-            <button type="button" onclick="selectMobileCampusTab('services')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-              <i data-lucide="landmark" class="w-4 h-4 text-antiqueGold"></i><span>校務服務</span>
-            </button>
-            <button type="button" onclick="selectMobileCampusTab('notifications')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
-              <i data-lucide="bell" class="w-4 h-4 text-antiqueGold"></i><span>通知中心</span>
-            </button>
+          <button type="button" onclick="selectMobileCampusTab('home')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 text-antiqueGold"></i><span>個人首頁</span>
+          </button>
+          <button type="button" onclick="selectMobileCampusTab('catalogue')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
+            <i data-lucide="search" class="w-4 h-4 text-antiqueGold"></i><span>課程查詢</span>
+          </button>
+          <button type="button" onclick="selectMobileCampusTab('learning')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
+            <i data-lucide="graduation-cap" class="w-4 h-4 text-antiqueGold"></i><span>學習中心</span>
+          </button>
+          <button type="button" onclick="selectMobileCampusTab('calendar')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
+            <i data-lucide="calendar-days" class="w-4 h-4 text-antiqueGold"></i><span>校園行事曆</span>
+          </button>
+          <button type="button" onclick="selectMobileCampusTab('services')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
+            <i data-lucide="landmark" class="w-4 h-4 text-antiqueGold"></i><span>校務服務</span>
+          </button>
+          <button type="button" onclick="selectMobileCampusTab('notifications')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-champagneCream dark:hover:bg-darkCard text-left font-medium transition-colors">
+            <i data-lucide="bell" class="w-4 h-4 text-antiqueGold"></i><span>通知中心</span>
+          </button>
         </div>
 
         <div class="pt-3 border-t border-hairline dark:border-darkBorder space-y-1.5">
@@ -228,18 +228,18 @@
     </aside>
   </div>
 
-  <!-- 智慧校園主要功能導覽列與容器（電腦版顯示，手機版由上方漢堡選單接管） -->
-    <nav class="cp-nav" aria-label="校園主要功能">
-      <div class="cp-nav-inner">
-        <button type="button" data-cp-tab="home"><i data-lucide="layout-dashboard"></i>個人首頁</button>
-        <button type="button" data-cp-tab="catalogue"><i data-lucide="search"></i>課程查詢</button>
-        <button type="button" data-cp-tab="learning"><i data-lucide="graduation-cap"></i>學習中心</button>
-        <button type="button" data-cp-tab="calendar"><i data-lucide="calendar-days"></i>校園行事曆</button>
-        <button type="button" data-cp-tab="services"><i data-lucide="landmark"></i>校務服務</button>
-        <button type="button" data-cp-tab="notifications"><i data-lucide="bell"></i>通知中心<span id="cp-notice-count"></span></button>
+  <!-- 智慧校園主要功能導覽列與容器（寬螢幕顯示，手機與平板由上方漢堡選單接管） -->
+  <nav class="cp-nav" aria-label="校園主要功能">
+    <div class="cp-nav-inner">
+      <button type="button" data-cp-tab="home"><i data-lucide="layout-dashboard"></i>個人首頁</button>
+      <button type="button" data-cp-tab="catalogue"><i data-lucide="search"></i>課程查詢</button>
+      <button type="button" data-cp-tab="learning"><i data-lucide="graduation-cap"></i>學習中心</button>
+      <button type="button" data-cp-tab="calendar"><i data-lucide="calendar-days"></i>校園行事曆</button>
+      <button type="button" data-cp-tab="services"><i data-lucide="landmark"></i>校務服務</button>
+      <button type="button" data-cp-tab="notifications"><i data-lucide="bell"></i>通知中心<span id="cp-notice-count"></span></button>
     </div>
   </nav>
-<main id="cp-root" class="cp-shell"></main>
+  <main id="cp-root" class="cp-shell"></main>
 
   <!-- ===================================================================== -->
   <!-- 2. 雙線框 Hero 檢索區                                                -->
@@ -690,7 +690,7 @@
   <script src="/static/js/main.js"></script>
   <script src="/static/js/campus-portal.js"></script>
 
-  <!-- 手機版漢堡抽屜選單控制與數字徽章同步 -->
+  <!-- 手機與平板漢堡抽屜選單控制與數字徽章同步 -->
   <script>
     function openMobileMenuDrawer() {
       const drawer = document.getElementById('mobileMenuDrawer');
@@ -764,8 +764,7 @@
       }, 60);
     }
 
-  
-  // 依登入身分隱藏教師不適用的「預選學分 / 我的收藏 / 預選課表」與「我的收藏課程」分頁
+    // 依登入身分隱藏教師不適用的「預選學分 / 我的收藏 / 預選課表」與「我的收藏課程」分頁
     function syncHeaderByRole() {
       const isTeacher = typeof state !== 'undefined' && state && state.currentUser && state.currentUser.role === 'teacher';
 
@@ -778,15 +777,15 @@
 
       if (creditPill) {
         creditPill.classList.toggle('hidden', isTeacher);
-        creditPill.classList.toggle('md:flex', !isTeacher);
+        creditPill.classList.toggle('lg:flex', !isTeacher);
       }
       if (favBtn) {
         favBtn.classList.toggle('hidden', isTeacher);
-        favBtn.classList.toggle('md:inline-flex', !isTeacher);
+        favBtn.classList.toggle('lg:inline-flex', !isTeacher);
       }
       if (ttBtn) {
         ttBtn.classList.toggle('hidden', isTeacher);
-        ttBtn.classList.toggle('md:inline-flex', !isTeacher);
+        ttBtn.classList.toggle('lg:inline-flex', !isTeacher);
       }
       if (mFavBtn) mFavBtn.classList.toggle('hidden', isTeacher);
       if (mTtBtn) mTtBtn.classList.toggle('hidden', isTeacher);
@@ -801,7 +800,7 @@
 
     document.addEventListener('DOMContentLoaded', () => setTimeout(syncHeaderByRole, 150));
     window.syncHeaderByRole = syncHeaderByRole;
-
+    window.openFavoritesSection = goToFavoritesFromAnywhere;
   </script>
 </body>
 </html>
