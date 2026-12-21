@@ -156,7 +156,8 @@ const PERIOD_TIMES = [
   { period: 3, time: '10:20 - 11:10' }, { period: 4, time: '11:20 - 12:10' },
   { period: 5, time: '13:20 - 14:10' }, { period: 6, time: '14:20 - 15:10' },
   { period: 7, time: '15:30 - 16:20' }, { period: 8, time: '16:30 - 17:20' },
-  { period: 9, time: '17:30 - 18:20' }, { period: 10, time: '18:30 - 19:20' }
+  { period: 9, time: '17:30 - 18:20' }, { period: 10, time: '18:30 - 19:20' },
+  { period: 11, time: '19:15 - 20:05' }, { period: 12, time: '20:10 - 21:00' }
 ];
 
 const state = {
@@ -168,14 +169,17 @@ const state = {
   selectedLang: '全部',
   selectedSemester: '115-2',
   selectedDay: 'ALL',
+  selectedProgram: 'ALL',
   selectedType: 'ALL',
-  selectedGrade: 'ALL',
+  selectedGrades: [],
   selectedCredits: 'ALL',
-  selectedPeriod: 'ALL',
+  selectedPeriods: [],             // 已改為陣列，支援複選節次（如 [1, 5]）
   hideConflicts: false,
   onlyAvailable: false,
   viewMode: 'gallery',
+  activeCatalogueTab: 'all',       // 'all' | 'favorites'
   selectedCourseIds: ['NUR101'],
+  favoriteCourseIds: [],
   importLogs: [],
   auditLogs: [],
   activeDetailCourseId: null,
@@ -244,4 +248,37 @@ function isScheduleOverlap(aList, bList) {
     }
   }
   return false;
+}
+
+async function syncFavoritesFromBackend(accountId) {
+  if (!accountId) {
+    state.favoriteCourseIds = [];
+    return [];
+  }
+  try {
+    const res = await fetch(`/api/users/${encodeURIComponent(accountId)}/favorites`);
+    if (!res.ok) return state.favoriteCourseIds;
+    const data = await res.json();
+    const ids = Array.isArray(data) ? data : (data.courseIds || []);
+    state.favoriteCourseIds = ids.map(String);
+    return state.favoriteCourseIds;
+  } catch (err) {
+    console.error('載入收藏課程失敗:', err);
+    return state.favoriteCourseIds;
+  }
+}
+
+async function saveFavoritesToBackend(accountId, courseIds) {
+  if (!accountId) return false;
+  try {
+    const res = await fetch(`/api/users/${encodeURIComponent(accountId)}/favorites`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ courseIds })
+    });
+    return res.ok;
+  } catch (err) {
+    console.error('儲存收藏課程失敗:', err);
+    return false;
+  }
 }

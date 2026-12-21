@@ -66,6 +66,24 @@ async function syncEnrollmentsToServer() {
   }
 }
 
+async function checkPendingAdminReports() {
+  if (!state.currentUser || state.currentUser.role !== 'admin') return;
+  try {
+    const res = await fetch('/api/admin/reports');
+    if (!res.ok) return;
+    const data = await res.json();
+    const count = Number(data.pendingCount || 0);
+    if (typeof updateAdminReportBadge === 'function') {
+      updateAdminReportBadge(count);
+    }
+    if (count > 0) {
+      showToast(`提醒：目前有 ${count} 則待審核的留言檢舉，請至「課務管理 → 5. 留言檢舉審核」查看`, 'info');
+    }
+  } catch (err) {
+    console.warn('檢查待審核檢舉失敗：', err);
+  }
+}
+
 async function submitLogin(e) {
   e.preventDefault();
   const acc = document.getElementById('loginAccountInput').value.trim();
@@ -132,7 +150,9 @@ async function submitLogin(e) {
 
   closeModal('loginModal');
   updateAllUI();
+  if (typeof syncHeaderByRole === 'function') syncHeaderByRole();
   showToast(`歡迎登入，${found.name}（${found.role.toUpperCase()}）`, 'success');
+  checkPendingAdminReports();
 }
 
 function saveProfileChanges(e) {
@@ -163,11 +183,15 @@ function saveProfileChanges(e) {
 
 function logoutCurrentUser(reasonMsg) {
   state.currentUser = null;
+  state.selectedCourseIds = [];
+  if ('editingReviewId' in state) state.editingReviewId = null;
   closeModal('profileModal');
   closeModal('adminModal');
   updateAllUI();
+  if (typeof syncHeaderByRole === 'function') syncHeaderByRole();
   showToast(reasonMsg || '已安全登出系統', 'info');
 }
+
 
 function bindIdleMonitor() {
   const reset = () => { state.lastActivity = Date.now(); };
@@ -177,7 +201,7 @@ function bindIdleMonitor() {
 
   setInterval(() => {
     if (!state.currentUser) return;
-    const IDLE_LIMIT = 30 * 60 * 1000;
+    const IDLE_LIMIT = 10 * 60 * 1000;
     const elapsed = Date.now() - state.lastActivity;
     const remainSec = Math.max(0, Math.floor((IDLE_LIMIT - elapsed) / 1000));
     const mm = String(Math.floor(remainSec / 60)).padStart(2, '0');
