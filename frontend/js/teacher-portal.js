@@ -156,26 +156,26 @@ function renderTeacherWorkspace() {
       `}
     </section>
 
-    <!-- 教學大綱與計分方式編輯彈窗 -->
-    <div id="teacherSyllabusModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60">
-      <div class="bg-white dark:bg-darkCard rounded-2xl border border-antiqueGold/60 max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-hairline dark:border-darkBorder flex items-center justify-between bg-champagneCream/50 dark:bg-darkSurface">
-          <div>
+    <!-- 教學大綱與計分方式編輯彈窗（已優化手機版捲動與空間） -->
+    <div id="teacherSyllabusModal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-4 bg-black/60 overscroll-contain">
+      <div class="bg-white dark:bg-darkCard rounded-2xl border border-antiqueGold/60 max-w-4xl w-full max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-hairline dark:border-darkBorder flex items-center justify-between gap-2 bg-champagneCream/50 dark:bg-darkSurface shrink-0">
+          <div class="min-w-0">
             <div class="font-mono text-[10px] tracking-widest text-antiqueGold uppercase">SYLLABUS & GRADING EDITOR</div>
-            <h3 id="tsEditorHeaderTitle" class="font-serif font-bold text-lg">編輯教學大綱與計分方式</h3>
+            <h3 id="tsEditorHeaderTitle" class="font-serif font-bold text-base sm:text-lg truncate">編輯教學大綱與計分方式</h3>
           </div>
-          <button type="button" onclick="closeTeacherSyllabusEditor()" class="p-1.5 rounded-full hover:bg-white dark:hover:bg-darkBg">
+          <button type="button" onclick="closeTeacherSyllabusEditor()" class="p-1.5 rounded-full hover:bg-white dark:hover:bg-darkBg shrink-0">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
 
-        <div id="tsEditorBody" class="p-6 overflow-y-auto flex-1 space-y-6 text-xs sm:text-sm"></div>
+        <div id="tsEditorBody" class="p-4 sm:p-6 overflow-y-auto min-h-0 flex-1 space-y-6 text-xs sm:text-sm overscroll-contain [-webkit-overflow-scrolling:touch]"></div>
 
-        <div class="px-6 py-4 border-t border-hairline dark:border-darkBorder bg-estateIvory dark:bg-darkSurface flex flex-wrap items-center justify-between gap-3">
-          <div id="tsGradingStatusHint" class="text-xs font-medium"></div>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="closeTeacherSyllabusEditor()" class="px-4 py-2 rounded-xl border border-hairline dark:border-darkBorder text-xs">取消</button>
-            <button id="tsSaveBtn" type="button" onclick="saveTeacherSyllabus()" class="px-5 py-2 rounded-xl bg-botanicalSage hover:bg-botanicalSageDark text-white text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed">
+        <div class="px-4 sm:px-6 py-3 sm:py-4 border-t border-hairline dark:border-darkBorder bg-estateIvory dark:bg-darkSurface flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+          <div id="tsGradingStatusHint" class="text-xs font-medium leading-relaxed"></div>
+          <div class="flex items-center justify-end gap-2 shrink-0">
+            <button type="button" onclick="closeTeacherSyllabusEditor()" class="px-4 py-2 rounded-xl border border-hairline dark:border-darkBorder text-xs whitespace-nowrap">取消</button>
+            <button id="tsSaveBtn" type="button" onclick="saveTeacherSyllabus()" class="px-5 py-2 rounded-xl bg-botanicalSage hover:bg-botanicalSageDark text-white text-xs font-semibold whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed">
               儲存並同步至全校課表
             </button>
           </div>
@@ -184,7 +184,7 @@ function renderTeacherWorkspace() {
     </div>
 
     <!-- 教師新增個人授課課程彈窗 -->
-    <div id="teacherCreateCourseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60">
+    <div id="teacherCreateCourseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 overscroll-contain">
       <div class="bg-white dark:bg-darkCard rounded-2xl border border-antiqueGold/60 max-w-lg w-full p-6 space-y-4 shadow-2xl text-xs sm:text-sm">
         <div class="flex items-center justify-between">
           <div>
@@ -374,41 +374,41 @@ function renderTeacherEditorForm() {
   if (!body) return;
 
   body.innerHTML = `
-    <div class="space-y-2">
+    <div class="space-y-2.5">
       <label class="font-serif font-bold text-sm block">1. 課程簡介（Course Summary）</label>
       <textarea rows="3" oninput="teacherState.draftSummary = this.value"
         class="w-full p-3 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder"
         placeholder="請輸入本課程的教學核心主軸與學習特色...">${teacherState.draftSummary}</textarea>
     </div>
 
-    <div class="space-y-2">
-      <div class="flex items-center justify-between">
+    <div class="space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <label class="font-serif font-bold text-sm">2. 課程目標（Course Objectives）</label>
-        <button type="button" onclick="tsAddObjective()" class="px-2.5 py-1 rounded-lg bg-antiqueGold text-white text-xs">+ 新增目標</button>
+        <button type="button" onclick="tsAddObjective()" class="px-3 py-1.5 rounded-lg bg-antiqueGold text-white text-xs font-medium shrink-0 whitespace-nowrap">+ 新增目標</button>
       </div>
       <div id="tsObjectivesList" class="space-y-2"></div>
     </div>
 
-    <div class="space-y-2">
-      <div class="flex items-center justify-between">
+    <div class="space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <label class="font-serif font-bold text-sm">3. 教科書與參考資料（Textbooks & References）</label>
-        <button type="button" onclick="tsAddTextbook()" class="px-2.5 py-1 rounded-lg bg-antiqueGold text-white text-xs">+ 新增書目</button>
+        <button type="button" onclick="tsAddTextbook()" class="px-3 py-1.5 rounded-lg bg-antiqueGold text-white text-xs font-medium shrink-0 whitespace-nowrap">+ 新增書目</button>
       </div>
       <div id="tsTextbooksList" class="space-y-2"></div>
     </div>
 
-    <div class="space-y-2">
-      <div class="flex items-center justify-between">
+    <div class="space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <label class="font-serif font-bold text-sm">4. 逐週教學進度表（Weekly Schedule）</label>
-        <button type="button" onclick="tsAddWeekRow()" class="px-2.5 py-1 rounded-lg bg-antiqueGold text-white text-xs">+ 新增週次進度</button>
+        <button type="button" onclick="tsAddWeekRow()" class="px-3 py-1.5 rounded-lg bg-antiqueGold text-white text-xs font-medium shrink-0 whitespace-nowrap">+ 新增週次進度</button>
       </div>
       <div id="tsWeeklyList" class="space-y-2"></div>
     </div>
 
-    <div class="space-y-2 p-4 rounded-xl bg-champagneCream/50 dark:bg-darkSurface border border-antiqueGold/40">
-      <div class="flex items-center justify-between">
+    <div class="space-y-2.5 p-3.5 sm:p-4 rounded-xl bg-champagneCream/50 dark:bg-darkSurface border border-antiqueGold/40">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <label class="font-serif font-bold text-sm">5. 計分方式與配分比例（總和須為 100%）</label>
-        <button type="button" onclick="tsAddGradingRow()" class="px-2.5 py-1 rounded-lg bg-botanicalSage text-white text-xs">+ 新增評分項目</button>
+        <button type="button" onclick="tsAddGradingRow()" class="px-3 py-1.5 rounded-lg bg-botanicalSage text-white text-xs font-medium shrink-0 whitespace-nowrap">+ 新增評分項目</button>
       </div>
       <div id="tsGradingList" class="space-y-2"></div>
     </div>
@@ -426,10 +426,10 @@ function renderTsObjectivesList() {
   if (!el) return;
   el.innerHTML = teacherState.draftObjectives.map((obj, idx) => `
     <div class="flex items-center gap-2">
-      <span class="font-mono text-xs text-antiqueGold w-6">${idx + 1}.</span>
+      <span class="font-mono text-xs text-antiqueGold w-5 shrink-0">${idx + 1}.</span>
       <input type="text" value="${obj.replace(/"/g, '&quot;')}" oninput="teacherState.draftObjectives[${idx}] = this.value"
-        class="flex-1 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-      <button type="button" onclick="tsRemoveObjective(${idx})" class="p-1.5 text-burgundyAlert hover:bg-burgundyAlert/10 rounded">刪除</button>
+        class="flex-1 min-w-0 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+      <button type="button" onclick="tsRemoveObjective(${idx})" class="px-2 py-1.5 text-burgundyAlert hover:bg-burgundyAlert/10 rounded shrink-0 whitespace-nowrap">刪除</button>
     </div>
   `).join('');
 }
@@ -441,8 +441,8 @@ function renderTsTextbooksList() {
     <div class="flex items-center gap-2">
       <input type="text" value="${tb.replace(/"/g, '&quot;')}" oninput="teacherState.draftTextbooks[${idx}] = this.value"
         placeholder="作者（年份）。書名。出版社。"
-        class="flex-1 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-      <button type="button" onclick="tsRemoveTextbook(${idx})" class="p-1.5 text-burgundyAlert hover:bg-burgundyAlert/10 rounded">刪除</button>
+        class="flex-1 min-w-0 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+      <button type="button" onclick="tsRemoveTextbook(${idx})" class="px-2 py-1.5 text-burgundyAlert hover:bg-burgundyAlert/10 rounded shrink-0 whitespace-nowrap">刪除</button>
     </div>
   `).join('');
 }
@@ -451,14 +451,14 @@ function renderTsWeeklyList() {
   const el = document.getElementById('tsWeeklyList');
   if (!el) return;
   el.innerHTML = teacherState.draftWeeklyPlan.map((w, idx) => `
-    <div class="grid grid-cols-12 gap-2 items-center">
+    <div class="p-3 sm:p-0 bg-white/50 sm:bg-transparent dark:bg-darkBg/40 sm:dark:bg-transparent border sm:border-0 border-hairline dark:border-darkBorder rounded-xl sm:rounded-none grid grid-cols-12 gap-2 items-center">
       <input type="text" value="${(w.week || '').replace(/"/g, '&quot;')}" oninput="teacherState.draftWeeklyPlan[${idx}].week = this.value"
-        placeholder="第 X 週" class="col-span-3 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder font-mono" />
-      <input type="text" value="${(w.topic || '').replace(/"/g, '&quot;')}" oninput="teacherState.draftWeeklyPlan[${idx}].topic = this.value"
-        placeholder="教學主題與單元內容" class="col-span-5 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+        placeholder="第 X 週" class="col-span-4 sm:col-span-3 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder font-mono" />
       <input type="text" value="${(w.method || '').replace(/"/g, '&quot;')}" oninput="teacherState.draftWeeklyPlan[${idx}].method = this.value"
-        placeholder="教學方式（如講授/實作）" class="col-span-3 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-      <button type="button" onclick="tsRemoveWeekRow(${idx})" class="col-span-1 text-center text-burgundyAlert hover:bg-burgundyAlert/10 py-1.5 rounded">刪</button>
+        placeholder="教學方式（如講授/實作）" class="col-span-6 sm:col-span-3 sm:order-3 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+      <button type="button" onclick="tsRemoveWeekRow(${idx})" class="col-span-2 sm:col-span-1 sm:order-4 text-center text-burgundyAlert hover:bg-burgundyAlert/10 py-1.5 rounded whitespace-nowrap">刪除</button>
+      <input type="text" value="${(w.topic || '').replace(/"/g, '&quot;')}" oninput="teacherState.draftWeeklyPlan[${idx}].topic = this.value"
+        placeholder="教學主題與單元內容" class="col-span-12 sm:col-span-5 sm:order-2 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
     </div>
   `).join('');
 }
@@ -467,17 +467,17 @@ function renderTsGradingList() {
   const el = document.getElementById('tsGradingList');
   if (!el) return;
   el.innerHTML = teacherState.draftGrading.map((g, idx) => `
-    <div class="grid grid-cols-12 gap-2 items-center">
+    <div class="p-3 sm:p-0 bg-white/60 sm:bg-transparent dark:bg-darkBg/40 sm:dark:bg-transparent border sm:border-0 border-hairline dark:border-darkBorder rounded-xl sm:rounded-none grid grid-cols-12 gap-2 items-center">
       <input type="text" value="${(g.item || '').replace(/"/g, '&quot;')}" oninput="teacherState.draftGrading[${idx}].item = this.value"
-        placeholder="評分項目（如期中考）" class="col-span-4 p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-      <div class="col-span-2 flex items-center gap-1">
+        placeholder="評分項目（如期中考）" class="col-span-8 sm:col-span-4 p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+      <div class="col-span-4 sm:col-span-2 flex items-center gap-1">
         <input type="number" min="0" max="100" value="${Number(g.percentage || 0)}" oninput="teacherState.draftGrading[${idx}].percentage = Number(this.value); updateTsGradingValidation();"
-          class="w-full p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder font-mono text-right" />
-        <span>%</span>
+          class="w-full min-w-[52px] p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder font-mono text-center sm:text-right" />
+        <span class="shrink-0">%</span>
       </div>
       <input type="text" value="${(g.note || '').replace(/"/g, '&quot;')}" oninput="teacherState.draftGrading[${idx}].note = this.value"
-        placeholder="評分標準說明" class="col-span-5 p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-      <button type="button" onclick="tsRemoveGradingRow(${idx})" class="col-span-1 text-center text-burgundyAlert hover:bg-burgundyAlert/10 py-1.5 rounded">刪</button>
+        placeholder="評分標準說明" class="col-span-10 sm:col-span-5 p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
+      <button type="button" onclick="tsRemoveGradingRow(${idx})" class="col-span-2 sm:col-span-1 text-center text-burgundyAlert hover:bg-burgundyAlert/10 py-1.5 rounded whitespace-nowrap">刪除</button>
     </div>
   `).join('');
 }
