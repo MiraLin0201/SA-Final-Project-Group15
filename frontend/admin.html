@@ -163,22 +163,23 @@
           </div>
         </div>
 
-        <div class="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-          <table class="w-full min-w-[780px] text-left border-collapse text-xs">
+        <div class="w-full overflow-x-auto rounded-xl border border-hairline">
+          <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-champagneCream text-taupeMuted border-b border-hairline">
-                <th class="p-3 whitespace-nowrap">學期</th>
-                <th class="p-3 whitespace-nowrap">科目代碼</th>
-                <th class="p-3 whitespace-nowrap">課程名稱</th>
-                <th class="p-3 whitespace-nowrap">開課系所與學制</th>
-                <th class="p-3 whitespace-nowrap">授課教師</th>
-                <th class="p-3 whitespace-nowrap">計分狀態</th>
-                <th class="p-3 text-right whitespace-nowrap">操作</th>
+                <th class="p-2.5 whitespace-nowrap">學期</th>
+                <th class="p-2.5 whitespace-nowrap">科目代碼</th>
+                <th class="p-2.5">課程名稱</th>
+                <th class="p-2.5">開課系所與學制</th>
+                <th class="p-2.5">授課教師</th>
+                <th class="p-2.5 whitespace-nowrap">計分狀態</th>
+                <th class="p-2.5 text-right whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody id="adminCourseTbody" class="divide-y divide-hairline"></tbody>
           </table>
         </div>
+
 
         <!-- 分頁與總筆數導覽列 -->
         <div class="mt-4 pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3 text-xs text-taupeMuted">
@@ -841,17 +842,17 @@
           ? `<span class="inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full bg-botanicalSage/15 text-botanicalSage font-medium">已自訂計分</span>`
           : `<span class="inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full bg-champagneCream text-taupeMuted">系統參考範本</span>`;
 
-        return `
-          <tr class="hover:bg-estateIvory/80">
-            <td class="p-3 font-mono whitespace-nowrap">${c.semester}</td>
-            <td class="p-3 font-mono text-taupeMuted whitespace-nowrap">${c.code}</td>
-            <td class="p-3 font-semibold whitespace-nowrap">${c.title}</td>
-            <td class="p-3 whitespace-nowrap">${c.department}</td>
-            <td class="p-3 whitespace-nowrap">${c.instructor}</td>
-            <td class="p-3 whitespace-nowrap">${statusBadge}</td>
-            <td class="p-3 text-right whitespace-nowrap space-x-1.5">
+         return `
+          <tr class="hover:bg-estateIvory/80 align-middle">
+            <td class="p-2.5 font-mono whitespace-nowrap">${c.semester}</td>
+            <td class="p-2.5 font-mono text-taupeMuted whitespace-nowrap">${c.code}</td>
+            <td class="p-2.5 font-semibold max-w-[180px] break-words">${c.title}</td>
+            <td class="p-2.5 max-w-[160px] break-words">${c.department}</td>
+            <td class="p-2.5 max-w-[160px] break-words">${c.instructor}</td>
+            <td class="p-2.5 whitespace-nowrap">${statusBadge}</td>
+            <td class="p-2.5 text-right whitespace-nowrap space-x-1">
               <button onclick="openSyllabusModal('${c.id}')" class="px-2.5 py-1 rounded border border-antiqueGold text-antiqueGoldDark hover:bg-antiqueGold hover:text-white transition">
-                編輯大綱與計分
+                編輯
               </button>
               <button onclick="deleteCourse('${c.id}', '${c.title.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded border border-burgundyAlert/40 text-burgundyAlert hover:bg-burgundyAlert hover:text-white transition">
                 刪除
