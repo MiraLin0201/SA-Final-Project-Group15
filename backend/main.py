@@ -1,4 +1,5 @@
 import io
+import os
 import json
 import sqlite3
 import time
@@ -11,7 +12,7 @@ from flask import Flask, request, jsonify, send_from_directory
 app = Flask(__name__, static_folder="../frontend", static_url_path="/static")
 DB_PATH = "ntunhs_courses.db"
 
-# 3 小時修改／刪除時效限制（秒）
+# 3小時修改/刪除時效限制（秒）
 EDIT_WINDOW_SECONDS = 3 * 60 * 60
 
 # 不良／不雅字眼過濾詞庫（可依需求隨時擴充）
@@ -1384,4 +1385,5 @@ def serve_home():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=8000, debug=True)
+    debug_mode = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    app.run(debug=debug_mode)
