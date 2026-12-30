@@ -1078,10 +1078,17 @@ titleEl.appendChild(span);
         const res = await fetch('/api/courses/import', { method: 'POST', body: fd });
         const data = await res.json();
         if (res.ok) {
-          logBox.innerHTML += `<div class="text-botanicalSage">✔ [${file.name}] 匯入完成：新增 ${data.inserted} 筆、更新 ${data.updated} 筆、略過/失敗 ${data.failed} 筆</div>`;
+          const okDiv = document.createElement('div');
+          okDiv.className = 'text-botanicalSage';
+          okDiv.textContent = `✓ [${file.name}] 匯入完成：新增 ${data.inserted} 筆、更新 ${data.updated} 筆、略過/失敗 ${data.failed} 筆`;
+          logBox.appendChild(okDiv);
         } else {
-          logBox.innerHTML += `<div class="text-burgundyAlert">✘ [${file.name}] 匯入失敗：${data.detail}</div>`;
+          const errDiv = document.createElement('div');
+          errDiv.className = 'text-burgundyAlert';
+          errDiv.textContent = `✗ [${file.name}] 匯入失敗：${data.detail}`;
+          logBox.appendChild(errDiv);
         }
+
       }
       input.value = '';
       await loadCourses();
