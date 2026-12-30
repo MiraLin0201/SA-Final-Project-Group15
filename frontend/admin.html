@@ -685,7 +685,7 @@ titleEl.appendChild(span);
             </td>
           </tr>
         `;
-      }).join('') || `<tr><td colspan="7" class="p-8 text-center text-taupeMuted">沒有符合條件的使用者帳號</td></tr>`;
+      }).join(''), { ADD_ATTR: ['onclick'] }) || `<tr><td colspan="7" class="p-8 text-center text-taupeMuted">沒有符合條件的使用者帳號</td></tr>`;
     }
 
     async function handleCreateUser(e) {
