@@ -42,7 +42,7 @@ function switchAdminTab(tab) {
       </div>
     `;
   } else if (tab === 'crud') {
-    body.innerHTML = `
+  body.innerHTML = DOMPurify.sanitize(`
       <div class="space-y-6">
         <form onsubmit="saveCourseForm(event)" class="p-4 rounded-xl bg-champagneCream/50 dark:bg-darkSurface border border-hairline dark:border-darkBorder space-y-3">
           <div class="flex items-center justify-between">
@@ -95,7 +95,7 @@ function switchAdminTab(tab) {
           </table>
         </div>
       </div>
-    `;
+    `, { ADD_ATTR: ['onclick'] });
   } else if (tab === 'logs') {
     body.innerHTML = `
       <div class="space-y-4 text-xs">
@@ -194,9 +194,9 @@ async function handleBatchFileUpload() {
 
     const reportBox = document.getElementById('batchImportReport');
     reportBox.classList.remove('hidden');
-    reportBox.innerHTML = `
+    reportBox.innerHTML = DOMPurify.sanitize(`
       <div class="font-bold text-botanicalSage">成功寫入正式資料庫！共 ${data.total} 筆｜新增 ${data.inserted} 筆｜更新 ${data.updated} 筆｜失敗 ${data.failed} 筆</div>
-    `;
+    `);
     updateAllUI();
     showToast(`已成功匯入 ${data.inserted + data.updated} 門課程！`, 'success');
   } catch (err) {
@@ -325,7 +325,7 @@ async function loadAdminReports() {
       return;
     }
 
-    body.innerHTML = `
+    body.innerHTML = DOMPurify.sanitize(`
       <div class="space-y-3 text-xs">
         <div class="flex items-center justify-between">
           <span class="font-bold text-sm">留言檢舉審核清單（待處理：${data.pendingCount || 0} 則）</span>
@@ -361,7 +361,7 @@ async function loadAdminReports() {
           `;
         }).join('')}
       </div>
-    `;
+    `, { ADD_ATTR: ['onclick'] });
   } catch (err) {
     body.innerHTML = `<div class="p-6 text-center text-burgundyAlert text-xs">載入失敗：${err.message}</div>`;
   }
