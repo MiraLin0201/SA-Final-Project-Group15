@@ -45,15 +45,15 @@
     <table class="meta-table">
       <tr><th>專案名稱 (Project Name)</th><td>SA-Final-Project-Group15</td></tr>
       <tr><th>檢測工具 (SAST Tool)</th><td>Semgrep Community (p/owasp-top-ten)</td></tr>
-      <tr><th>檢測時間 (Scan Date)</th><td>2026-12-28 22:39:10</td></tr>
+      <tr><th>檢測時間 (Scan Date)</th><td>2026-12-30 16:44:27</td></tr>
       <tr><th>已掃描檔案數</th><td>23 個檔案</td></tr>
-      <tr><th>總計發現弱點數</th><td><strong>4 個</strong></td></tr>
+      <tr><th>總計發現弱點數</th><td><strong>0 個</strong></td></tr>
     </table>
     <div>
       <div class="sev-summary">
         <div class="sev-box" style="background:#c9302c;"><div>Critical</div><div class="num">0</div></div>
         <div class="sev-box" style="background:#ec971f;"><div>High</div><div class="num">0</div></div>
-        <div class="sev-box" style="background:#f0c22f;color:#222;"><div>Medium</div><div class="num">4</div></div>
+        <div class="sev-box" style="background:#f0c22f;color:#222;"><div>Medium</div><div class="num">0</div></div>
         <div class="sev-box" style="background:#c5c946;color:#222;"><div>Low</div><div class="num">0</div></div>
       </div>
     </div>
@@ -61,15 +61,7 @@
 
   <h2>Issues by OWASP Top 10 Categories</h2>
   <div class="chart-box">
-    <div class="bar-chart">
-        <div class="bar-col">
-            <div class="bar-count">4</div>
-            <div class="bar-track">
-                <div class="bar-fill" style="height: 100.0%;"></div>
-            </div>
-            <div class="bar-label" title="A08:2021 - Software and Data Integrity Failures">A08</div>
-        </div>
-        </div>
+    <div class="bar-chart"><div class="empty-note">本次掃描未發現符合 OWASP Top 10 之弱點（0 Issues）</div></div>
   </div>
 
   <h2>Issue Breakdown</h2>
@@ -78,76 +70,11 @@
       <tr><th>OWASP 分類 / 嚴重等級</th><th>說明</th><th class="num">Issues</th></tr>
     </thead>
     <tbody>
-      
-        <tr class="cat-header">
-            <td colspan="2">A08:2021 - Software and Data Integrity Failures</td>
-            <td class="num">4</td>
-        </tr>
-        <tr><td class="sev-cell" style="background:#c9302c;">Critical</td><td>嚴重</td><td class="num">0</td></tr>
-        <tr><td class="sev-cell" style="background:#ec971f;">High</td><td>高風險</td><td class="num">0</td></tr>
-        <tr><td class="sev-cell" style="background:#f0c22f;color:#222;">Medium</td><td>中風險</td><td class="num">4</td></tr>
-        <tr><td class="sev-cell" style="background:#c5c946;color:#222;">Low</td><td>低風險</td><td class="num">0</td></tr>
-        
+      <tr><td colspan="3" style="text-align:center;">0 Issues</td></tr>
     </tbody>
   </table>
 
   <h2>Issue Details（詳細弱點與程式碼位置）</h2>
-  
-        <div class="issue-card">
-            <div class="issue-head">
-                <span class="issue-title">#1 missing-integrity</span>
-                <span class="sev-badge" style="background:#f0c22f;color:#222;">Medium</span>
-            </div>
-            <div class="issue-meta">
-                <div><strong>檔案位置：</strong>frontend\index.html（第 10–10 行）</div>
-                <div><strong>OWASP 分類：</strong>A08:2021 - Software and Data Integrity Failures</div>
-                <div><strong>CWE：</strong>CWE-353: Missing Support for Integrity Check</div>
-            </div>
-            <div class="issue-desc"><strong>風險說明與建議：</strong><br>This tag is missing an &#x27;integrity&#x27; subresource integrity attribute. The &#x27;integrity&#x27; attribute allows for the browser to verify that externally hosted files (for example from a CDN) are delivered without unexpected manipulation. Without this attribute, if an attacker can modify the externally hosted resource, this could lead to XSS and other types of attacks. To prevent this, include the base64-encoded cryptographic hash of the resource (file) you’re telling the browser to fetch in the &#x27;integrity&#x27; attribute for all externally hosted files.</div>
-            <pre class="code-box">requires login</pre>
-        </div>
-        
-        <div class="issue-card">
-            <div class="issue-head">
-                <span class="issue-title">#2 missing-integrity</span>
-                <span class="sev-badge" style="background:#f0c22f;color:#222;">Medium</span>
-            </div>
-            <div class="issue-meta">
-                <div><strong>檔案位置：</strong>frontend\index.html（第 19–19 行）</div>
-                <div><strong>OWASP 分類：</strong>A08:2021 - Software and Data Integrity Failures</div>
-                <div><strong>CWE：</strong>CWE-353: Missing Support for Integrity Check</div>
-            </div>
-            <div class="issue-desc"><strong>風險說明與建議：</strong><br>This tag is missing an &#x27;integrity&#x27; subresource integrity attribute. The &#x27;integrity&#x27; attribute allows for the browser to verify that externally hosted files (for example from a CDN) are delivered without unexpected manipulation. Without this attribute, if an attacker can modify the externally hosted resource, this could lead to XSS and other types of attacks. To prevent this, include the base64-encoded cryptographic hash of the resource (file) you’re telling the browser to fetch in the &#x27;integrity&#x27; attribute for all externally hosted files.</div>
-            <pre class="code-box">requires login</pre>
-        </div>
-        
-        <div class="issue-card">
-            <div class="issue-head">
-                <span class="issue-title">#3 missing-integrity</span>
-                <span class="sev-badge" style="background:#f0c22f;color:#222;">Medium</span>
-            </div>
-            <div class="issue-meta">
-                <div><strong>檔案位置：</strong>frontend\index.html（第 20–20 行）</div>
-                <div><strong>OWASP 分類：</strong>A08:2021 - Software and Data Integrity Failures</div>
-                <div><strong>CWE：</strong>CWE-353: Missing Support for Integrity Check</div>
-            </div>
-            <div class="issue-desc"><strong>風險說明與建議：</strong><br>This tag is missing an &#x27;integrity&#x27; subresource integrity attribute. The &#x27;integrity&#x27; attribute allows for the browser to verify that externally hosted files (for example from a CDN) are delivered without unexpected manipulation. Without this attribute, if an attacker can modify the externally hosted resource, this could lead to XSS and other types of attacks. To prevent this, include the base64-encoded cryptographic hash of the resource (file) you’re telling the browser to fetch in the &#x27;integrity&#x27; attribute for all externally hosted files.</div>
-            <pre class="code-box">requires login</pre>
-        </div>
-        
-        <div class="issue-card">
-            <div class="issue-head">
-                <span class="issue-title">#4 missing-integrity</span>
-                <span class="sev-badge" style="background:#f0c22f;color:#222;">Medium</span>
-            </div>
-            <div class="issue-meta">
-                <div><strong>檔案位置：</strong>frontend\index.html（第 21–21 行）</div>
-                <div><strong>OWASP 分類：</strong>A08:2021 - Software and Data Integrity Failures</div>
-                <div><strong>CWE：</strong>CWE-353: Missing Support for Integrity Check</div>
-            </div>
-            <div class="issue-desc"><strong>風險說明與建議：</strong><br>This tag is missing an &#x27;integrity&#x27; subresource integrity attribute. The &#x27;integrity&#x27; attribute allows for the browser to verify that externally hosted files (for example from a CDN) are delivered without unexpected manipulation. Without this attribute, if an attacker can modify the externally hosted resource, this could lead to XSS and other types of attacks. To prevent this, include the base64-encoded cryptographic hash of the resource (file) you’re telling the browser to fetch in the &#x27;integrity&#x27; attribute for all externally hosted files.</div>
-            <pre class="code-box">requires login</pre>
-        </div>
-        
+  <div class="empty-note">恭喜！本次掃描沒有偵測到任何弱點。</div>
 </body>
 </html>
