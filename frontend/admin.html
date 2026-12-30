@@ -787,14 +787,38 @@ titleEl.appendChild(span);
 
       const semSelect = document.getElementById('adminSemesterFilter');
       const currentSem = semSelect.value;
-      semSelect.innerHTML = `<option value="ALL">全部學期 (${sems.length})</option>` +
-        sems.map(s => `<option value="${s}">${s} 學期</option>`).join('');
+      semSelect.textContent = '';
+
+      const allSemOpt = document.createElement('option');
+      allSemOpt.value = 'ALL';
+      allSemOpt.textContent = `全部學期 (${sems.length})`;
+      semSelect.appendChild(allSemOpt);
+
+      sems.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s;
+        opt.textContent = `${s} 學期`;
+        semSelect.appendChild(opt);
+      });
+
       if (sems.includes(currentSem)) semSelect.value = currentSem;
 
       const deptSelect = document.getElementById('adminDeptFilter');
       const currentDept = deptSelect.value;
-      deptSelect.innerHTML = `<option value="ALL">全部系所與學制 (${depts.length})</option>` +
-        depts.map(d => `<option value="${d}">${d}</option>`).join('');
+      deptSelect.textContent = '';
+
+      const allDeptOpt = document.createElement('option');
+      allDeptOpt.value = 'ALL';
+      allDeptOpt.textContent = `全部系所與學制 (${depts.length})`;
+      deptSelect.appendChild(allDeptOpt);
+
+      depts.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.textContent = d;
+        deptSelect.appendChild(opt);
+      });
+
       if (depts.includes(currentDept)) deptSelect.value = currentDept;
 
       renderAdminTable();
