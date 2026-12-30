@@ -864,7 +864,7 @@ titleEl.appendChild(span);
       document.getElementById('nextPageBtn').disabled = currentAdminPage >= totalPages;
 
       const tbody = document.getElementById('adminCourseTbody');
-      tbody.innerHTML = pageItems.map(c => {
+      tbody.innerHTML = DOMPurify.sanitize(pageItems.map(c => {
         const hasCustomGrading = !c.isDefaultGrading && Array.isArray(c.grading) && c.grading.length > 0;
         const statusBadge = hasCustomGrading
           ? `<span class="inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full bg-botanicalSage/15 text-botanicalSage font-medium">已自訂計分</span>`
@@ -888,7 +888,7 @@ titleEl.appendChild(span);
             </td>
           </tr>
         `;
-      }).join('') || `<tr><td colspan="7" class="p-8 text-center text-taupeMuted">目前沒有符合條件的課程資料</td></tr>`;
+      }).join(''), { ADD_ATTR: ['onclick'] }) || `<tr><td colspan="7" class="p-8 text-center text-taupeMuted">目前沒有符合條件的課程資料</td></tr>`;
     }
 
     function openSyllabusModal(courseId) {
@@ -937,7 +937,7 @@ titleEl.appendChild(span);
       const row = document.createElement('div');
       // 手機版改成卡片式堆疊，電腦版維持 12 欄並排
       row.className = 'p-3 sm:p-0 bg-white sm:bg-transparent border sm:border-0 border-hairline rounded-lg sm:rounded-none grid grid-cols-12 gap-2 items-center grading-item-row';
-      row.innerHTML = `
+      row.innerHTML = DOMPurify.sanitize(`
         <input type="text" placeholder="評分項目（如：期中報告）" value="${escapeHtml(item)}" class="col-span-8 sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-white border border-hairline g-item" />
         <div class="col-span-4 sm:col-span-2 flex items-center gap-1">
           <input type="number" min="0" max="100" step="1" value="${percentage}" oninput="recalcGradingSum()" class="w-full px-2 py-1.5 rounded-lg bg-white border border-hairline font-mono text-right g-pct" />
@@ -945,7 +945,7 @@ titleEl.appendChild(span);
         </div>
         <input type="text" placeholder="評量方式補充說明" value="${escapeHtml(note)}" class="col-span-10 sm:col-span-5 px-2.5 py-1.5 rounded-lg bg-white border border-hairline g-note" />
         <button type="button" onclick="this.parentElement.remove(); recalcGradingSum();" class="col-span-2 sm:col-span-1 text-center text-burgundyAlert hover:underline whitespace-nowrap">移除</button>
-      `;
+      `, { ADD_ATTR: ['onclick'] });
       container.appendChild(row);
       recalcGradingSum();
     }
