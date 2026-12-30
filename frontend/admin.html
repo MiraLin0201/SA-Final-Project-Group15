@@ -485,7 +485,11 @@
           if (adminInfo && adminInfo.name) {
             const titleEl = document.querySelector('header h1');
             if (titleEl) {
-              titleEl.innerHTML = `教務處課務管理後台 <span class="text-xs font-sans font-normal text-antiqueGold ml-1 sm:ml-2 inline-block">（${adminInfo.name} · ${adminInfo.accountId}）</span>`;
+              titleEl.textContent = '教務處課務管理後台 ';
+const span = document.createElement('span');
+span.className = 'text-xs font-sans font-normal text-antiqueGold ml-1 sm:ml-2 inline-block';
+span.textContent = `(${adminInfo.name} · ${adminInfo.accountId})`;
+titleEl.appendChild(span);
             }
           }
         } catch (e) {}
@@ -564,7 +568,7 @@
           return;
         }
 
-        container.innerHTML = reports.map(rep => {
+        container.innerHTML = DOMPurify.sanitize(reports.map(rep => {
           const isPending = rep.status === 'pending';
           const statusBadge = isPending
             ? `<span class="px-2.5 py-0.5 rounded-full bg-burgundyAlert/15 text-burgundyAlert font-semibold">待處理</span>`
@@ -602,7 +606,7 @@
               </div>
             </div>
           `;
-        }).join('');
+        }).join(''));
         lucide.createIcons();
       } catch (err) {
         container.innerHTML = `<div class="p-8 text-center text-burgundyAlert">載入檢舉紀錄失敗：${escapeHtml(err.message)}</div>`;
@@ -653,7 +657,7 @@
       };
 
       const tbody = document.getElementById('adminUsersTbody');
-      tbody.innerHTML = filtered.slice(0, 300).map(u => {
+      tbody.innerHTML = DOMPurify.sanitize(filtered.slice(0, 300).map(u => {
         const statusBadge = u.isActive
           ? `<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full bg-botanicalSage/15 text-botanicalSage">啟用中</span>`
           : `<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full bg-burgundyAlert/15 text-burgundyAlert">已停權</span>`;
