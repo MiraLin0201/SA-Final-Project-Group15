@@ -98,6 +98,14 @@ function ensureIclassModalShell() {
   document.body.appendChild(wrapper);
 }
 
+// 輔助函式：安全建立 DOM 元素，避免任何 innerHTML 拼接
+function createIclassEl(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined && text !== null) el.textContent = String(text);
+  return el;
+}
+
 function renderIclassModalContent() {
   const course = COURSES_DATA.find(c => c.id === iclassState.courseId);
   const tabBar = document.getElementById('icTabBar');
@@ -117,26 +125,36 @@ function renderIclassModalContent() {
     { key: 'assignments', label: `作業與成績 (${assignments.length})` }
   ];
 
-  tabBar.innerHTML = tabs.map(t => `
-    <button type="button" onclick="switchIclassTab('${t.key}')"
-      class="px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
-        iclassState.activeTab === t.key
+  // 安全渲染 Tab 切換列
+  tabBar.replaceChildren();
+  tabs.forEach(t => {
+    const isActive = iclassState.activeTab === t.key;
+    const btn = createIclassEl(
+      'button',
+      `px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
+        isActive
           ? 'border-antiqueGold text-antiqueGold'
           : 'border-transparent text-taupeMuted hover:text-espresso dark:hover:text-champagneCream'
-      }">
-      ${t.label}
-    </button>
-  `).join('');
+      }`,
+      t.label
+    );
+    btn.type = 'button';
+    btn.addEventListener('click', () => switchIclassTab(t.key));
+    tabBar.appendChild(btn);
+  });
+
+  body.replaceChildren();
 
   if (iclassState.loading) {
-    body.innerHTML = `<div class="py-12 text-center text-taupeMuted">正在同步 iClass 雲端資料...</div>`;
+    body.appendChild(createIclassEl('div', 'py-12 text-center text-taupeMuted', '正在同步 iClass 雲端資料...'));
     return;
   }
 
   if (iclassState.activeTab === 'announcements') {
-    body.innerHTML = `
-      ${isOwnerTeacher ? `
-        <form onsubmit="submitNewIclassItem(event, 'announcement')" class="p-4 rounded-xl bg-champagneCream/50 dark:bg-darkSurface border border-antiqueGold/40 space-y-3">
+    if (isOwnerTeacher) {
+      const formWrapper = document.createElement('div');
+      formWrapper.innerHTML = `
+        <form class="p-4 rounded-xl bg-champagneCream/50 dark:bg-darkSurface border border-antiqueGold/40 space-y-3">
           <div class="font-serif font-bold text-sm text-antiqueGoldDark">發布新課程公告（即時同步至修課學生端）</div>
           <div class="flex flex-col sm:flex-row gap-2">
             <input id="icAnnTitle" type="text" required placeholder="公告主旨（例如：下週期中分組報告順序調整）"
@@ -154,34 +172,55 @@ function renderIclassModalContent() {
             </button>
           </div>
         </form>
-      ` : ''}
+      `;
+      const form = formWrapper.firstElementChild;
+      form.addEventListener('submit', e => submitNewIclassItem(e, 'announcement'));
+      body.appendChild(form);
+    }
 
-      <div class="space-y-3">
-        ${announcements.length === 0 ? `
-          <div class="py-10 text-center text-taupeMuted border border-dashed border-hairline dark:border-darkBorder rounded-xl">
-            目前尚無課程公告。
-          </div>
-        ` : announcements.map(a => `
-          <div class="p-4 rounded-xl border ${a.isPinned ? 'border-antiqueGold bg-champagneCream/40 dark:bg-darkSurface' : 'border-hairline dark:border-darkBorder bg-estateIvory/40 dark:bg-darkBg'} space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                ${a.isPinned ? '<span class="px-2 py-0.5 rounded bg-antiqueGold text-white text-[10px] font-bold">置頂</span>' : ''}
-                <span class="font-serif font-bold text-sm">${escapeHtmlIclass(a.title)}</span>
-              </div>
-              <div class="flex items-center gap-2 text-[11px] text-taupeMuted">
-                <span>${a.createdAt}</span>
-                ${isOwnerTeacher ? `<button type="button" onclick="deleteIclassItem('${a.id}')" class="text-burgundyAlert hover:underline">刪除</button>` : ''}
-              </div>
-            </div>
-            <p class="text-taupeMuted whitespace-pre-line leading-relaxed">${escapeHtmlIclass(a.content)}</p>
-          </div>
-        `).join('')}
-      </div>
-    `;
+    const listDiv = createIclassEl('div', 'space-y-3');
+    if (announcements.length === 0) {
+      listDiv.appendChild(createIclassEl(
+        'div',
+        'py-10 text-center text-taupeMuted border border-dashed border-hairline dark:border-darkBorder rounded-xl',
+        '目前尚無課程公告。'
+      ));
+    } else {
+      announcements.forEach(a => {
+        const card = createIclassEl(
+          'div',
+          `p-4 rounded-xl border ${a.isPinned ? 'border-antiqueGold bg-champagneCream/40 dark:bg-darkSurface' : 'border-hairline dark:border-darkBorder bg-estateIvory/40 dark:bg-darkBg'} space-y-1.5`
+        );
+
+        const header = createIclassEl('div', 'flex items-center justify-between gap-2');
+        const left = createIclassEl('div', 'flex items-center gap-2');
+        if (a.isPinned) {
+          left.appendChild(createIclassEl('span', 'px-2 py-0.5 rounded bg-antiqueGold text-white text-[10px] font-bold', '置頂'));
+        }
+        left.appendChild(createIclassEl('span', 'font-serif font-bold text-sm', a.title));
+
+        const right = createIclassEl('div', 'flex items-center gap-2 text-[11px] text-taupeMuted');
+        right.appendChild(createIclassEl('span', '', a.createdAt));
+        if (isOwnerTeacher) {
+          const delBtn = createIclassEl('button', 'text-burgundyAlert hover:underline', '刪除');
+          delBtn.type = 'button';
+          delBtn.addEventListener('click', () => deleteIclassItem(a.id));
+          right.appendChild(delBtn);
+        }
+
+        header.append(left, right);
+        const contentP = createIclassEl('p', 'text-taupeMuted whitespace-pre-line leading-relaxed', a.content);
+        card.append(header, contentP);
+        listDiv.appendChild(card);
+      });
+    }
+    body.appendChild(listDiv);
+
   } else if (iclassState.activeTab === 'materials') {
-    body.innerHTML = `
-      ${isOwnerTeacher ? `
-        <form onsubmit="submitNewIclassItem(event, 'material')" class="p-4 rounded-xl bg-champagneCream/50 dark:bg-darkSurface border border-antiqueGold/40 space-y-3">
+    if (isOwnerTeacher) {
+      const formWrapper = document.createElement('div');
+      formWrapper.innerHTML = `
+        <form class="p-4 rounded-xl bg-champagneCream/50 dark:bg-darkSurface border border-antiqueGold/40 space-y-3">
           <div class="font-serif font-bold text-sm text-antiqueGoldDark">上傳 / 新增數位教材講義</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input id="icMatTitle" type="text" required placeholder="教材名稱（例如：Week 3 臨床護理評估簡報.pdf）"
@@ -197,37 +236,66 @@ function renderIclassModalContent() {
             </button>
           </div>
         </form>
-      ` : ''}
+      `;
+      const form = formWrapper.firstElementChild;
+      form.addEventListener('submit', e => submitNewIclassItem(e, 'material'));
+      body.appendChild(form);
+    }
 
-      <div class="space-y-3">
-        ${materials.length === 0 ? `
-          <div class="py-10 text-center text-taupeMuted border border-dashed border-hairline dark:border-darkBorder rounded-xl">
-            授課教師尚未上傳數位教材。
-          </div>
-        ` : materials.map(m => `
-          <div class="p-4 rounded-xl border border-hairline dark:border-darkBorder bg-estateIvory/40 dark:bg-darkBg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="space-y-1">
-              <div class="flex items-center gap-2">
-                ${m.dueDate ? `<span class="px-2 py-0.5 rounded bg-antiqueGold/15 text-antiqueGoldDark font-mono text-[11px]">${escapeHtmlIclass(m.dueDate)}</span>` : ''}
-                <span class="font-serif font-bold text-sm">${escapeHtmlIclass(m.title)}</span>
-              </div>
-              <p class="text-taupeMuted text-xs">${escapeHtmlIclass(m.content)}</p>
-              <div class="text-[11px] text-taupeMuted">發布時間：${m.createdAt}</div>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button type="button" onclick="downloadIclassMaterial('${m.id}')" class="px-3.5 py-1.5 rounded-lg bg-espresso dark:bg-antiqueGold text-white text-xs font-medium">
-                下載講義摘要
-              </button>
-              ${isOwnerTeacher ? `<button type="button" onclick="deleteIclassItem('${m.id}')" class="px-2.5 py-1.5 text-xs text-burgundyAlert hover:bg-burgundyAlert/10 rounded-lg">刪除</button>` : ''}
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    `;
+    const listDiv = createIclassEl('div', 'space-y-3');
+    if (materials.length === 0) {
+      listDiv.appendChild(createIclassEl(
+        'div',
+        'py-10 text-center text-taupeMuted border border-dashed border-hairline dark:border-darkBorder rounded-xl',
+        '授課教師尚未上傳數位教材。'
+      ));
+    } else {
+      materials.forEach(m => {
+        const card = createIclassEl(
+          'div',
+          'p-4 rounded-xl border border-hairline dark:border-darkBorder bg-estateIvory/40 dark:bg-darkBg flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+        );
+
+        const infoDiv = createIclassEl('div', 'space-y-1');
+        const titleRow = createIclassEl('div', 'flex items-center gap-2');
+        if (m.dueDate) {
+          titleRow.appendChild(createIclassEl(
+            'span',
+            'px-2 py-0.5 rounded bg-antiqueGold/15 text-antiqueGoldDark font-mono text-[11px]',
+            m.dueDate
+          ));
+        }
+        titleRow.appendChild(createIclassEl('span', 'font-serif font-bold text-sm', m.title));
+        infoDiv.append(
+          titleRow,
+          createIclassEl('p', 'text-taupeMuted text-xs', m.content),
+          createIclassEl('div', 'text-[11px] text-taupeMuted', `發布時間：${m.createdAt}`)
+        );
+
+        const actionsDiv = createIclassEl('div', 'flex items-center gap-2 shrink-0');
+        const dlBtn = createIclassEl('button', 'px-3.5 py-1.5 rounded-lg bg-espresso dark:bg-antiqueGold text-white text-xs font-medium', '下載講義摘要');
+        dlBtn.type = 'button';
+        dlBtn.addEventListener('click', () => downloadIclassMaterial(m.id));
+        actionsDiv.appendChild(dlBtn);
+
+        if (isOwnerTeacher) {
+          const delBtn = createIclassEl('button', 'px-2.5 py-1.5 text-xs text-burgundyAlert hover:bg-burgundyAlert/10 rounded-lg', '刪除');
+          delBtn.type = 'button';
+          delBtn.addEventListener('click', () => deleteIclassItem(m.id));
+          actionsDiv.appendChild(delBtn);
+        }
+
+        card.append(infoDiv, actionsDiv);
+        listDiv.appendChild(card);
+      });
+    }
+    body.appendChild(listDiv);
+
   } else if (iclassState.activeTab === 'assignments') {
-    body.innerHTML = `
-      ${isOwnerTeacher ? `
-        <form onsubmit="submitNewIclassItem(event, 'assignment')" class="p-4 rounded-xl bg-champagneCream/50 dark:bg-darkSurface border border-antiqueGold/40 space-y-3">
+    if (isOwnerTeacher) {
+      const formWrapper = document.createElement('div');
+      formWrapper.innerHTML = `
+        <form class="p-4 rounded-xl bg-champagneCream/50 dark:bg-darkSurface border border-antiqueGold/40 space-y-3">
           <div class="font-serif font-bold text-sm text-antiqueGoldDark">指派新作業 / 評量任務</div>
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
             <input id="icAsgTitle" type="text" required placeholder="作業標題（例如：期中個案照護計畫書）"
@@ -248,113 +316,187 @@ function renderIclassModalContent() {
             </button>
           </div>
         </form>
-      ` : ''}
+      `;
+      const form = formWrapper.firstElementChild;
+      form.addEventListener('submit', e => submitNewIclassItem(e, 'assignment'));
+      body.appendChild(form);
+    }
 
-      <div class="space-y-4">
-        ${assignments.length === 0 ? `
-          <div class="py-10 text-center text-taupeMuted border border-dashed border-hairline dark:border-darkBorder rounded-xl">
-            目前尚無指派作業。
-          </div>
-        ` : assignments.map(asg => {
-          const subsMap = asg.submissions || {};
-          const subList = Object.values(subsMap);
-          const mySub = isStudent ? subsMap[state.currentUser.accountId] : null;
+    const listDiv = createIclassEl('div', 'space-y-4');
+    if (assignments.length === 0) {
+      listDiv.appendChild(createIclassEl(
+        'div',
+        'py-10 text-center text-taupeMuted border border-dashed border-hairline dark:border-darkBorder rounded-xl',
+        '目前尚無指派作業。'
+      ));
+    } else {
+      assignments.forEach(asg => {
+        const subsMap = asg.submissions || {};
+        const subList = Object.values(subsMap);
+        const mySub = isStudent ? subsMap[state.currentUser.accountId] : null;
 
-          return `
-            <div class="p-4 rounded-xl border border-hairline dark:border-darkBorder bg-estateIvory/40 dark:bg-darkBg space-y-3">
-              <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="font-serif font-bold text-base">${escapeHtmlIclass(asg.title)}</span>
-                    ${asg.weight ? `<span class="px-2 py-0.5 rounded bg-botanicalSage/15 text-botanicalSage font-mono text-[11px]">佔總成績 ${asg.weight}%</span>` : ''}
-                  </div>
-                  <p class="text-taupeMuted text-xs mt-1">${escapeHtmlIclass(asg.content)}</p>
-                </div>
-                <div class="text-right text-xs">
-                  <div class="font-mono text-burgundyAlert font-semibold">截止：${asg.dueDate || '未限期'}</div>
-                  ${isOwnerTeacher ? `<button type="button" onclick="deleteIclassItem('${asg.id}')" class="text-[11px] text-burgundyAlert hover:underline mt-1">刪除作業</button>` : ''}
-                </div>
-              </div>
+        const card = createIclassEl('div', 'p-4 rounded-xl border border-hairline dark:border-darkBorder bg-estateIvory/40 dark:bg-darkBg space-y-3');
 
-              ${isStudent ? `
-                <div class="p-3.5 rounded-xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder space-y-2.5">
-                  <div class="flex items-center justify-between">
-                    <span class="font-semibold text-xs">我的繳交與成績狀態</span>
-                    ${mySub
-                      ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${mySub.score !== null && mySub.score !== undefined ? 'bg-botanicalSage text-white' : 'bg-antiqueGold/20 text-antiqueGoldDark'}">
-                          ${mySub.score !== null && mySub.score !== undefined ? `已批改：${mySub.score} 分` : '已繳交（待教師批改）'}
-                         </span>`
-                      : `<span class="px-2.5 py-0.5 rounded-full text-[11px] bg-burgundyAlert/15 text-burgundyAlert font-semibold">尚未繳交</span>`
-                    }
-                  </div>
+        // 作業標題與截止日期區塊
+        const topRow = createIclassEl('div', 'flex flex-wrap items-start justify-between gap-2');
+        const topLeft = document.createElement('div');
+        const titleRow = createIclassEl('div', 'flex items-center gap-2');
+        titleRow.appendChild(createIclassEl('span', 'font-serif font-bold text-base', asg.title));
+        if (asg.weight) {
+          titleRow.appendChild(createIclassEl(
+            'span',
+            'px-2 py-0.5 rounded bg-botanicalSage/15 text-botanicalSage font-mono text-[11px]',
+            `佔總成績 ${asg.weight}%`
+          ));
+        }
+        topLeft.append(titleRow, createIclassEl('p', 'text-taupeMuted text-xs mt-1', asg.content));
 
-                  ${mySub ? `
-                    <div class="text-xs text-taupeMuted space-y-1">
-                      <div>已上傳檔案：<strong>${escapeHtmlIclass(mySub.fileName)}</strong>（${mySub.submittedAt}）</div>
-                      ${mySub.note ? `<div>繳交備註：${escapeHtmlIclass(mySub.note)}</div>` : ''}
-                      ${mySub.feedback ? `<div class="p-2 rounded bg-botanicalSage/10 text-botanicalSageDark font-medium">教師評語：${escapeHtmlIclass(mySub.feedback)}</div>` : ''}
-                    </div>
-                  ` : ''}
+        const topRight = createIclassEl('div', 'text-right text-xs');
+        topRight.appendChild(createIclassEl('div', 'font-mono text-burgundyAlert font-semibold', `截止：${asg.dueDate || '未限期'}`));
+        if (isOwnerTeacher) {
+          const delBtn = createIclassEl('button', 'text-[11px] text-burgundyAlert hover:underline mt-1', '刪除作業');
+          delBtn.type = 'button';
+          delBtn.addEventListener('click', () => deleteIclassItem(asg.id));
+          topRight.appendChild(delBtn);
+        }
 
-                  <form onsubmit="submitStudentIclassAssignment(event, '${asg.id}')" class="flex flex-col sm:flex-row gap-2 pt-1">
-                    <input type="file" name="file" required class="text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-champagneCream file:text-espresso" />
-                    <input type="text" name="note" placeholder="作業說明備註（選填）" class="flex-1 px-3 py-1.5 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder text-xs" />
-                    <button type="submit" class="px-4 py-1.5 rounded-lg bg-botanicalSage hover:bg-botanicalSageDark text-white text-xs font-semibold shrink-0">
-                      ${mySub ? '重新上傳更新' : '確認繳交作業'}
-                    </button>
-                  </form>
-                </div>
-              ` : ''}
+        topRow.append(topLeft, topRight);
+        card.appendChild(topRow);
 
-              ${isOwnerTeacher ? `
-                <div class="p-3.5 rounded-xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder space-y-2.5">
-                  <div class="flex items-center justify-between">
-                    <span class="font-semibold text-xs">學生繳交名單與線上批改給分（已交 ${subList.length} 人）</span>
-                    <button type="button" onclick="promptManualGrade('${asg.id}')" class="text-xs text-antiqueGold hover:underline">+ 依學號直接登錄成績</button>
-                  </div>
-                  ${subList.length === 0 ? `
-                    <div class="text-xs text-taupeMuted py-2">目前尚無學生繳交此作業。</div>
-                  ` : `
-                    <div class="space-y-2">
-                      ${subList.map(sub => `
-                        <div class="p-2.5 rounded-lg bg-estateIvory/70 dark:bg-darkBg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                          <div>
-                            <div class="font-semibold">${escapeHtmlIclass(sub.studentName)}（${escapeHtmlIclass(sub.accountId)}）</div>
-                            <div class="text-taupeMuted">檔案：${escapeHtmlIclass(sub.fileName)} ｜ 時間：${sub.submittedAt}</div>
-                            ${sub.note ? `<div class="text-taupeMuted">學生備註：${escapeHtmlIclass(sub.note)}</div>` : ''}
-                          </div>
-                          <div class="flex items-center gap-1.5">
-                            <input id="gradeScore_${asg.id}_${sub.accountId}" type="number" min="0" max="100" step="0.5"
-                              value="${sub.score !== null && sub.score !== undefined ? sub.score : ''}" placeholder="分數"
-                              class="w-20 px-2 py-1.5 rounded border border-hairline dark:border-darkBorder bg-white dark:bg-darkCard font-mono text-right" />
-                            <input id="gradeNote_${asg.id}_${sub.accountId}" type="text"
-                              value="${escapeHtmlIclass(sub.feedback || '')}" placeholder="輸入評語..."
-                              class="w-36 sm:w-44 px-2 py-1.5 rounded border border-hairline dark:border-darkBorder bg-white dark:bg-darkCard" />
-                            <button type="button" onclick="saveTeacherAssignmentGrade('${asg.id}', '${sub.accountId}', '${escapeHtmlIclass(sub.studentName)}')"
-                              class="px-3 py-1.5 rounded bg-botanicalSage text-white font-semibold shrink-0">
-                              給分
-                            </button>
-                          </div>
-                        </div>
-                      `).join('')}
-                    </div>
-                  `}
-                </div>
-              ` : ''}
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
+        // 學生端：我的繳交與成績狀態
+        if (isStudent) {
+          const studentBox = createIclassEl('div', 'p-3.5 rounded-xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder space-y-2.5');
+          const statusHeader = createIclassEl('div', 'flex items-center justify-between');
+          statusHeader.appendChild(createIclassEl('span', 'font-semibold text-xs', '我的繳交與成績狀態'));
+
+          if (mySub) {
+            const hasScore = mySub.score !== null && mySub.score !== undefined;
+            statusHeader.appendChild(createIclassEl(
+              'span',
+              `px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${hasScore ? 'bg-botanicalSage text-white' : 'bg-antiqueGold/20 text-antiqueGoldDark'}`,
+              hasScore ? `已批改：${mySub.score} 分` : '已繳交（待教師批改）'
+            ));
+          } else {
+            statusHeader.appendChild(createIclassEl(
+              'span',
+              'px-2.5 py-0.5 rounded-full text-[11px] bg-burgundyAlert/15 text-burgundyAlert font-semibold',
+              '尚未繳交'
+            ));
+          }
+          studentBox.appendChild(statusHeader);
+
+          if (mySub) {
+            const mySubInfo = createIclassEl('div', 'text-xs text-taupeMuted space-y-1');
+            const fileRow = document.createElement('div');
+            fileRow.appendChild(document.createTextNode('已上傳檔案：'));
+            fileRow.appendChild(createIclassEl('strong', '', mySub.fileName));
+            fileRow.appendChild(document.createTextNode(`（${mySub.submittedAt}）`));
+            mySubInfo.appendChild(fileRow);
+
+            if (mySub.note) {
+              mySubInfo.appendChild(createIclassEl('div', '', `繳交備註：${mySub.note}`));
+            }
+            if (mySub.feedback) {
+              mySubInfo.appendChild(createIclassEl('div', 'p-2 rounded bg-botanicalSage/10 text-botanicalSageDark font-medium', `教師評語：${mySub.feedback}`));
+            }
+            studentBox.appendChild(mySubInfo);
+          }
+
+          const subForm = createIclassEl('form', 'flex flex-col sm:flex-row gap-2 pt-1');
+          subForm.addEventListener('submit', e => submitStudentIclassAssignment(e, asg.id));
+
+          const fileInput = document.createElement('input');
+          fileInput.type = 'file';
+          fileInput.name = 'file';
+          fileInput.required = true;
+          fileInput.className = 'text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-champagneCream file:text-espresso';
+
+          const noteInput = document.createElement('input');
+          noteInput.type = 'text';
+          noteInput.name = 'note';
+          noteInput.placeholder = '作業說明備註（選填）';
+          noteInput.className = 'flex-1 px-3 py-1.5 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder text-xs';
+
+          const submitBtn = createIclassEl(
+            'button',
+            'px-4 py-1.5 rounded-lg bg-botanicalSage hover:bg-botanicalSageDark text-white text-xs font-semibold shrink-0',
+            mySub ? '重新上傳更新' : '確認繳交作業'
+          );
+          submitBtn.type = 'submit';
+
+          subForm.append(fileInput, noteInput, submitBtn);
+          studentBox.appendChild(subForm);
+          card.appendChild(studentBox);
+        }
+
+        // 教師端：學生繳交名單與線上批改給分
+        if (isOwnerTeacher) {
+          const teacherBox = createIclassEl('div', 'p-3.5 rounded-xl bg-white dark:bg-darkCard border border-hairline dark:border-darkBorder space-y-2.5');
+          const tHeader = createIclassEl('div', 'flex items-center justify-between');
+          tHeader.appendChild(createIclassEl('span', 'font-semibold text-xs', `學生繳交名單與線上批改給分（已交 ${subList.length} 人）`));
+
+          const manualBtn = createIclassEl('button', 'text-xs text-antiqueGold hover:underline', '+ 依學號直接登錄成績');
+          manualBtn.type = 'button';
+          manualBtn.addEventListener('click', () => promptManualGrade(asg.id));
+          tHeader.appendChild(manualBtn);
+          teacherBox.appendChild(tHeader);
+
+          if (subList.length === 0) {
+            teacherBox.appendChild(createIclassEl('div', 'text-xs text-taupeMuted py-2', '目前尚無學生繳交此作業。'));
+          } else {
+            const subListDiv = createIclassEl('div', 'space-y-2');
+            subList.forEach(sub => {
+              const row = createIclassEl(
+                'div',
+                'p-2.5 rounded-lg bg-estateIvory/70 dark:bg-darkBg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs'
+              );
+
+              const stuInfo = document.createElement('div');
+              stuInfo.appendChild(createIclassEl('div', 'font-semibold', `${sub.studentName}（${sub.accountId}）`));
+              stuInfo.appendChild(createIclassEl('div', 'text-taupeMuted', `檔案：${sub.fileName} ｜ 時間：${sub.submittedAt}`));
+              if (sub.note) {
+                stuInfo.appendChild(createIclassEl('div', 'text-taupeMuted', `學生備註：${sub.note}`));
+              }
+
+              const gradeCtrl = createIclassEl('div', 'flex items-center gap-1.5');
+              const scoreInput = document.createElement('input');
+              scoreInput.id = `gradeScore_${asg.id}_${sub.accountId}`;
+              scoreInput.type = 'number';
+              scoreInput.min = '0';
+              scoreInput.max = '100';
+              scoreInput.step = '0.5';
+              scoreInput.value = sub.score !== null && sub.score !== undefined ? sub.score : '';
+              scoreInput.placeholder = '分數';
+              scoreInput.className = 'w-20 px-2 py-1.5 rounded border border-hairline dark:border-darkBorder bg-white dark:bg-darkCard font-mono text-right';
+
+              const noteInput = document.createElement('input');
+              noteInput.id = `gradeNote_${asg.id}_${sub.accountId}`;
+              noteInput.type = 'text';
+              noteInput.value = sub.feedback || '';
+              noteInput.placeholder = '輸入評語...';
+              noteInput.className = 'w-36 sm:w-44 px-2 py-1.5 rounded border border-hairline dark:border-darkBorder bg-white dark:bg-darkCard';
+
+              const gradeBtn = createIclassEl('button', 'px-3 py-1.5 rounded bg-botanicalSage text-white font-semibold shrink-0', '給分');
+              gradeBtn.type = 'button';
+              gradeBtn.addEventListener('click', () => saveTeacherAssignmentGrade(asg.id, sub.accountId, sub.studentName));
+
+              gradeCtrl.append(scoreInput, noteInput, gradeBtn);
+              row.append(stuInfo, gradeCtrl);
+              subListDiv.appendChild(row);
+            });
+            teacherBox.appendChild(subListDiv);
+          }
+
+          card.appendChild(teacherBox);
+        }
+
+        listDiv.appendChild(card);
+      });
+    }
+    body.appendChild(listDiv);
   }
 
   if (window.lucide) lucide.createIcons({ root: document.getElementById('interactiveIclassModal') });
-}
-
-function escapeHtmlIclass(str) {
-  return String(str ?? '').replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
 }
 
 // 教師發布公告 / 教材 / 作業
