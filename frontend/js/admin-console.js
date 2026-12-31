@@ -362,9 +362,13 @@ async function loadAdminReports() {
         }).join('')}
       </div>
     `, { ADD_ATTR: ['onclick'] });
-  } catch (err) {
-    body.innerHTML = `<div class="p-6 text-center text-burgundyAlert text-xs">載入失敗：${err.message}</div>`;
+    } catch (err) {
+    const errDiv = document.createElement('div');
+    errDiv.className = 'p-6 text-center text-burgundyAlert text-xs';
+    errDiv.textContent = `載入失敗：${err.message}`;
+    body.replaceChildren(errDiv);
   }
+
 }
 
 async function handleAdminReport(reportId, action) {

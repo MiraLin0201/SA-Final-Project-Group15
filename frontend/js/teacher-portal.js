@@ -36,7 +36,26 @@ function isCourseOwnedByCurrentTeacher(course) {
   return Boolean(cleanName && String(course.instructor || '').includes(cleanName));
 }
 
-// 渲染教師工作區主畫面
+// 輔助函式：安全建立 DOM 元素，避免 innerHTML 字串拼接引發 DOMXSS
+function createTsEl(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined && text !== null) el.textContent = String(text);
+  return el;
+}
+
+// 輔助函式：安全建立含 Lucide 圖示的按鈕
+function createTsIconBtn(className, iconName, label, onClick) {
+  const btn = createTsEl('button', className);
+  btn.type = 'button';
+  const icon = document.createElement('i');
+  icon.setAttribute('data-lucide', iconName);
+  btn.append(icon, document.createTextNode(' ' + label));
+  if (onClick) btn.addEventListener('click', onClick);
+  return btn;
+}
+
+// 渲染教師工作區主畫面（靜態骨架 + 原生 DOM API 安全填入動態資料）
 function renderTeacherWorkspace() {
   const root = document.getElementById('cp-root');
   if (!root || !isTeacherRole()) return;
@@ -48,12 +67,13 @@ function renderTeacherWorkspace() {
     (c.objectives && c.objectives.length > 0) && (c.grading && c.grading.length > 0 && !c.isDefaultGrading)
   ).length;
 
+  // 先建立純靜態骨架（不包含任何動態變數）
   root.innerHTML = `
     <div class="cp-top">
       <div>
         <div class="cp-kicker">FACULTY WORKSPACE / 授課教師專屬工作區</div>
-        <h2 class="cp-title">${state.currentUser.name}，歡迎進入教學與課務中心</h2>
-        <p class="cp-muted">所屬單位：${state.currentUser.department || '專任教師'} ｜ 系統已鎖定僅顯示及編輯您本人開授之課程</p>
+        <h2 id="tsWelcomeTitle" class="cp-title"></h2>
+        <p id="tsDepartmentText" class="cp-muted"></p>
       </div>
       <div class="cp-actions">
         <button type="button" class="cp-btn" onclick="openTeacherCreateCourseModal()">
@@ -69,22 +89,22 @@ function renderTeacherWorkspace() {
     <div class="cp-grid four">
       <div class="cp-card">
         <div class="cp-muted">本人開授課程數</div>
-        <div class="cp-stat">${myCourses.length}</div>
+        <div id="tsStatCourses" class="cp-stat">0</div>
         <div class="cp-kicker">MY ACTIVE COURSES</div>
       </div>
       <div class="cp-card">
         <div class="cp-muted">修課學生總人次</div>
-        <div class="cp-stat">${totalEnrolled}</div>
+        <div id="tsStatEnrolled" class="cp-stat">0</div>
         <div class="cp-kicker">ENROLLED STUDENTS</div>
       </div>
       <div class="cp-card">
         <div class="cp-muted">大綱與配分建置完成</div>
-        <div class="cp-stat">${syllabusReadyCount} / ${myCourses.length}</div>
+        <div id="tsStatSyllabus" class="cp-stat">0 / 0</div>
         <div class="cp-kicker">SYLLABUS & GRADING</div>
       </div>
       <div class="cp-card">
         <div class="cp-muted">累積學生修課評價</div>
-        <div class="cp-stat">${totalReviews}</div>
+        <div id="tsStatReviews" class="cp-stat">0</div>
         <div class="cp-kicker">STUDENT FEEDBACK</div>
       </div>
     </div>
@@ -95,65 +115,7 @@ function renderTeacherWorkspace() {
         <h3 style="margin:0"><i data-lucide="book-open-check"></i> 我的授課課程與教學計畫管理</h3>
         <span class="cp-muted">僅限授課教師本人編輯或管理所屬課程大綱、評分比例與 iClass 互動教室</span>
       </div>
-
-      ${myCourses.length === 0 ? `
-        <div class="cp-empty space-y-3">
-          <p>目前全校課表中尚無掛名為「<strong>${state.currentUser.name}</strong>」的開課紀錄。</p>
-          <button type="button" class="cp-btn primary" onclick="openTeacherCreateCourseModal()">
-            + 立即建立我的第一門授課課程
-          </button>
-        </div>
-      ` : `
-        <div class="space-y-3">
-          ${myCourses.map(c => {
-            const hasObj = Array.isArray(c.objectives) && c.objectives.length > 0;
-            const hasPlan = Array.isArray(c.weeklyPlan) && c.weeklyPlan.length > 0;
-            const hasGrad = Array.isArray(c.grading) && c.grading.length > 0 && !c.isDefaultGrading;
-            const gradSum = Array.isArray(c.grading) ? c.grading.reduce((s, g) => s + Number(g.percentage || 0), 0) : 0;
-
-            return `
-              <div class="p-4 rounded-xl border border-hairline dark:border-darkBorder bg-estateIvory/60 dark:bg-darkBg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div class="space-y-1.5">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="cp-tag font-mono font-bold text-antiqueGold">${c.semester} · ${c.code}</span>
-                    <span class="font-serif font-bold text-base">${c.title}</span>
-                    <span class="cp-tag">${c.credits} 學分 · ${c.type || '選修'}</span>
-                  </div>
-                  <div class="cp-muted">
-                    授課教師：${c.instructor} ｜ 上課時間：${formatScheduleText(c.schedule)} ｜ 教室：${c.location} ｜ 修課人數：${c.enrolled}/${c.capacity}
-                  </div>
-                  <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
-                    <span class="px-2 py-0.5 rounded-full ${hasObj ? 'bg-botanicalSage/15 text-botanicalSage' : 'bg-burgundyAlert/15 text-burgundyAlert'}">
-                      ${hasObj ? `✓ 課程目標 (${c.objectives.length}項)` : '✕ 未設課程目標'}
-                    </span>
-                    <span class="px-2 py-0.5 rounded-full ${hasPlan ? 'bg-botanicalSage/15 text-botanicalSage' : 'bg-burgundyAlert/15 text-burgundyAlert'}">
-                      ${hasPlan ? `✓ 逐週進度 (${c.weeklyPlan.length}週段)` : '✕ 未設逐週進度'}
-                    </span>
-                    <span class="px-2 py-0.5 rounded-full ${hasGrad && gradSum === 100 ? 'bg-botanicalSage/15 text-botanicalSage' : 'bg-antiqueGold/15 text-antiqueGoldDark'}">
-                      ${hasGrad ? `✓ 自訂計分 (${gradSum}%)` : `系統參考配分 (${gradSum}%)`}
-                    </span>
-                  </div>
-                </div>
-
-                <div class="cp-actions shrink-0">
-                  <button type="button" class="cp-btn" onclick="openCourseDetail('${c.id}')">
-                    <i data-lucide="eye"></i> 預覽學生視角
-                  </button>
-                  <button type="button" class="cp-btn" onclick="openInteractiveIclass('${c.id}')">
-                    <i data-lucide="message-square-plus"></i> iClass 互動教室
-                  </button>
-                  <button type="button" class="cp-btn primary" onclick="openTeacherSyllabusEditor('${c.id}')">
-                    <i data-lucide="file-pen-line"></i> 編輯大綱與計分方式
-                  </button>
-                  <button type="button" class="cp-btn text-burgundyAlert border-burgundyAlert/40 hover:bg-burgundyAlert/10" onclick="deleteTeacherOwnCourse('${c.id}')">
-                    <i data-lucide="trash-2"></i> 刪除課程
-                  </button>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `}
+      <div id="tsMyCoursesContainer"></div>
     </section>
 
     <!-- 教學大綱與計分方式編輯彈窗（已優化手機版捲動與空間） -->
@@ -214,7 +176,7 @@ function renderTeacherWorkspace() {
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-taupeMuted mb-1">授課教師（鎖定本人）</label>
-              <input type="text" value="${state.currentUser.name}" disabled class="w-full px-3 py-2 rounded-xl bg-champagneCream/70 dark:bg-darkSurface border border-hairline dark:border-darkBorder opacity-80" />
+              <input id="tcLockedInstructor" type="text" value="" disabled class="w-full px-3 py-2 rounded-xl bg-champagneCream/70 dark:bg-darkSurface border border-hairline dark:border-darkBorder opacity-80" />
             </div>
             <div>
               <label class="block text-taupeMuted mb-1">學分數</label>
@@ -244,6 +206,91 @@ function renderTeacherWorkspace() {
       </div>
     </div>
   `;
+
+  // 安全填入動態文字與數值（使用 textContent / .value）
+  document.getElementById('tsWelcomeTitle').textContent = `${state.currentUser.name}，歡迎進入教學與課務中心`;
+  document.getElementById('tsDepartmentText').textContent = `所屬單位：${state.currentUser.department || '專任教師'} ｜ 系統已鎖定僅顯示及編輯您本人開授之課程`;
+  document.getElementById('tsStatCourses').textContent = String(myCourses.length);
+  document.getElementById('tsStatEnrolled').textContent = String(totalEnrolled);
+  document.getElementById('tsStatSyllabus').textContent = `${syllabusReadyCount} / ${myCourses.length}`;
+  document.getElementById('tsStatReviews').textContent = String(totalReviews);
+  document.getElementById('tcLockedInstructor').value = state.currentUser.name || '';
+
+  // 安全渲染個人授課課程清單
+  const container = document.getElementById('tsMyCoursesContainer');
+  container.replaceChildren();
+
+  if (myCourses.length === 0) {
+    const emptyBox = createTsEl('div', 'cp-empty space-y-3');
+    const p = document.createElement('p');
+    p.append(
+      document.createTextNode('目前全校課表中尚無掛名為「'),
+      createTsEl('strong', '', state.currentUser.name),
+      document.createTextNode('」的開課紀錄。')
+    );
+    const createBtn = createTsEl('button', 'cp-btn primary', '+ 立即建立我的第一門授課課程');
+    createBtn.type = 'button';
+    createBtn.addEventListener('click', openTeacherCreateCourseModal);
+    emptyBox.append(p, createBtn);
+    container.appendChild(emptyBox);
+  } else {
+    const listDiv = createTsEl('div', 'space-y-3');
+    myCourses.forEach(c => {
+      const hasObj = Array.isArray(c.objectives) && c.objectives.length > 0;
+      const hasPlan = Array.isArray(c.weeklyPlan) && c.weeklyPlan.length > 0;
+      const hasGrad = Array.isArray(c.grading) && c.grading.length > 0 && !c.isDefaultGrading;
+      const gradSum = Array.isArray(c.grading) ? c.grading.reduce((s, g) => s + Number(g.percentage || 0), 0) : 0;
+
+      const card = createTsEl('div', 'p-4 rounded-xl border border-hairline dark:border-darkBorder bg-estateIvory/60 dark:bg-darkBg flex flex-col lg:flex-row lg:items-center justify-between gap-4');
+
+      const info = createTsEl('div', 'space-y-1.5');
+      const titleRow = createTsEl('div', 'flex flex-wrap items-center gap-2');
+      titleRow.append(
+        createTsEl('span', 'cp-tag font-mono font-bold text-antiqueGold', `${c.semester} · ${c.code}`),
+        createTsEl('span', 'font-serif font-bold text-base', c.title),
+        createTsEl('span', 'cp-tag', `${c.credits} 學分 · ${c.type || '選修'}`)
+      );
+
+      const meta = createTsEl(
+        'div',
+        'cp-muted',
+        `授課教師：${c.instructor} ｜ 上課時間：${formatScheduleText(c.schedule)} ｜ 教室：${c.location} ｜ 修課人數：${c.enrolled}/${c.capacity}`
+      );
+
+      const badges = createTsEl('div', 'flex flex-wrap items-center gap-2 pt-1 text-[11px]');
+      badges.append(
+        createTsEl(
+          'span',
+          `px-2 py-0.5 rounded-full ${hasObj ? 'bg-botanicalSage/15 text-botanicalSage' : 'bg-burgundyAlert/15 text-burgundyAlert'}`,
+          hasObj ? `✓ 課程目標 (${c.objectives.length}項)` : '✕ 未設課程目標'
+        ),
+        createTsEl(
+          'span',
+          `px-2 py-0.5 rounded-full ${hasPlan ? 'bg-botanicalSage/15 text-botanicalSage' : 'bg-burgundyAlert/15 text-burgundyAlert'}`,
+          hasPlan ? `✓ 逐週進度 (${c.weeklyPlan.length}週段)` : '✕ 未設逐週進度'
+        ),
+        createTsEl(
+          'span',
+          `px-2 py-0.5 rounded-full ${hasGrad && gradSum === 100 ? 'bg-botanicalSage/15 text-botanicalSage' : 'bg-antiqueGold/15 text-antiqueGoldDark'}`,
+          hasGrad ? `✓ 自訂計分 (${gradSum}%)` : `系統參考配分 (${gradSum}%)`
+        )
+      );
+
+      info.append(titleRow, meta, badges);
+
+      const actions = createTsEl('div', 'cp-actions shrink-0');
+      actions.append(
+        createTsIconBtn('cp-btn', 'eye', '預覽學生視角', () => openCourseDetail(c.id)),
+        createTsIconBtn('cp-btn', 'message-square-plus', 'iClass 互動教室', () => openInteractiveIclass(c.id)),
+        createTsIconBtn('cp-btn primary', 'file-pen-line', '編輯大綱與計分方式', () => openTeacherSyllabusEditor(c.id)),
+        createTsIconBtn('cp-btn text-burgundyAlert border-burgundyAlert/40 hover:bg-burgundyAlert/10', 'trash-2', '刪除課程', () => deleteTeacherOwnCourse(c.id))
+      );
+
+      card.append(info, actions);
+      listDiv.appendChild(card);
+    });
+    container.appendChild(listDiv);
+  }
 
   if (window.lucide) lucide.createIcons({ root });
 }
@@ -368,7 +415,7 @@ function closeTeacherSyllabusEditor() {
   teacherState.editingCourseId = null;
 }
 
-// 渲染編輯器骨架（只建一次，增減列改用局部容器更新，避免閃爍卡頓）
+// 渲染編輯器骨架（只建一次，動態值一律在 innerHTML 後以 .value 安全賦值）
 function renderTeacherEditorForm() {
   const body = document.getElementById('tsEditorBody');
   if (!body) return;
@@ -376,9 +423,9 @@ function renderTeacherEditorForm() {
   body.innerHTML = `
     <div class="space-y-2.5">
       <label class="font-serif font-bold text-sm block">1. 課程簡介（Course Summary）</label>
-      <textarea rows="3" oninput="teacherState.draftSummary = this.value"
+      <textarea id="tsDraftSummaryInput" rows="3"
         class="w-full p-3 rounded-xl bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder"
-        placeholder="請輸入本課程的教學核心主軸與學習特色...">${teacherState.draftSummary}</textarea>
+        placeholder="請輸入本課程的教學核心主軸與學習特色..."></textarea>
     </div>
 
     <div class="space-y-2.5">
@@ -414,6 +461,12 @@ function renderTeacherEditorForm() {
     </div>
   `;
 
+  const summaryInput = document.getElementById('tsDraftSummaryInput');
+  summaryInput.value = teacherState.draftSummary || '';
+  summaryInput.addEventListener('input', e => {
+    teacherState.draftSummary = e.target.value;
+  });
+
   renderTsObjectivesList();
   renderTsTextbooksList();
   renderTsWeeklyList();
@@ -424,62 +477,145 @@ function renderTeacherEditorForm() {
 function renderTsObjectivesList() {
   const el = document.getElementById('tsObjectivesList');
   if (!el) return;
-  el.innerHTML = teacherState.draftObjectives.map((obj, idx) => `
-    <div class="flex items-center gap-2">
-      <span class="font-mono text-xs text-antiqueGold w-5 shrink-0">${idx + 1}.</span>
-      <input type="text" value="${obj.replace(/"/g, '&quot;')}" oninput="teacherState.draftObjectives[${idx}] = this.value"
-        class="flex-1 min-w-0 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-      <button type="button" onclick="tsRemoveObjective(${idx})" class="px-2 py-1.5 text-burgundyAlert hover:bg-burgundyAlert/10 rounded shrink-0 whitespace-nowrap">刪除</button>
-    </div>
-  `).join('');
+  el.replaceChildren();
+
+  teacherState.draftObjectives.forEach((obj, idx) => {
+    const row = createTsEl('div', 'flex items-center gap-2');
+    const numSpan = createTsEl('span', 'font-mono text-xs text-antiqueGold w-5 shrink-0', `${idx + 1}.`);
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = obj || '';
+    input.className = 'flex-1 min-w-0 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder';
+    input.addEventListener('input', e => {
+      teacherState.draftObjectives[idx] = e.target.value;
+    });
+
+    const delBtn = createTsEl('button', 'px-2 py-1.5 text-burgundyAlert hover:bg-burgundyAlert/10 rounded shrink-0 whitespace-nowrap', '刪除');
+    delBtn.type = 'button';
+    delBtn.addEventListener('click', () => tsRemoveObjective(idx));
+
+    row.append(numSpan, input, delBtn);
+    el.appendChild(row);
+  });
 }
 
 function renderTsTextbooksList() {
   const el = document.getElementById('tsTextbooksList');
   if (!el) return;
-  el.innerHTML = teacherState.draftTextbooks.map((tb, idx) => `
-    <div class="flex items-center gap-2">
-      <input type="text" value="${tb.replace(/"/g, '&quot;')}" oninput="teacherState.draftTextbooks[${idx}] = this.value"
-        placeholder="作者（年份）。書名。出版社。"
-        class="flex-1 min-w-0 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-      <button type="button" onclick="tsRemoveTextbook(${idx})" class="px-2 py-1.5 text-burgundyAlert hover:bg-burgundyAlert/10 rounded shrink-0 whitespace-nowrap">刪除</button>
-    </div>
-  `).join('');
+  el.replaceChildren();
+
+  teacherState.draftTextbooks.forEach((tb, idx) => {
+    const row = createTsEl('div', 'flex items-center gap-2');
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = tb || '';
+    input.placeholder = '作者（年份）。書名。出版社。';
+    input.className = 'flex-1 min-w-0 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder';
+    input.addEventListener('input', e => {
+      teacherState.draftTextbooks[idx] = e.target.value;
+    });
+
+    const delBtn = createTsEl('button', 'px-2 py-1.5 text-burgundyAlert hover:bg-burgundyAlert/10 rounded shrink-0 whitespace-nowrap', '刪除');
+    delBtn.type = 'button';
+    delBtn.addEventListener('click', () => tsRemoveTextbook(idx));
+
+    row.append(input, delBtn);
+    el.appendChild(row);
+  });
 }
 
 function renderTsWeeklyList() {
   const el = document.getElementById('tsWeeklyList');
   if (!el) return;
-  el.innerHTML = teacherState.draftWeeklyPlan.map((w, idx) => `
-    <div class="p-3 sm:p-0 bg-white/50 sm:bg-transparent dark:bg-darkBg/40 sm:dark:bg-transparent border sm:border-0 border-hairline dark:border-darkBorder rounded-xl sm:rounded-none grid grid-cols-12 gap-2 items-center">
-      <input type="text" value="${(w.week || '').replace(/"/g, '&quot;')}" oninput="teacherState.draftWeeklyPlan[${idx}].week = this.value"
-        placeholder="第 X 週" class="col-span-4 sm:col-span-3 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder font-mono" />
-      <input type="text" value="${(w.method || '').replace(/"/g, '&quot;')}" oninput="teacherState.draftWeeklyPlan[${idx}].method = this.value"
-        placeholder="教學方式（如講授/實作）" class="col-span-6 sm:col-span-3 sm:order-3 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-      <button type="button" onclick="tsRemoveWeekRow(${idx})" class="col-span-2 sm:col-span-1 sm:order-4 text-center text-burgundyAlert hover:bg-burgundyAlert/10 py-1.5 rounded whitespace-nowrap">刪除</button>
-      <input type="text" value="${(w.topic || '').replace(/"/g, '&quot;')}" oninput="teacherState.draftWeeklyPlan[${idx}].topic = this.value"
-        placeholder="教學主題與單元內容" class="col-span-12 sm:col-span-5 sm:order-2 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-    </div>
-  `).join('');
+  el.replaceChildren();
+
+  teacherState.draftWeeklyPlan.forEach((w, idx) => {
+    const row = createTsEl('div', 'p-3 sm:p-0 bg-white/50 sm:bg-transparent dark:bg-darkBg/40 sm:dark:bg-transparent border sm:border-0 border-hairline dark:border-darkBorder rounded-xl sm:rounded-none grid grid-cols-12 gap-2 items-center');
+
+    const weekInput = document.createElement('input');
+    weekInput.type = 'text';
+    weekInput.value = w.week || '';
+    weekInput.placeholder = '第 X 週';
+    weekInput.className = 'col-span-4 sm:col-span-3 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder font-mono';
+    weekInput.addEventListener('input', e => {
+      teacherState.draftWeeklyPlan[idx].week = e.target.value;
+    });
+
+    const methodInput = document.createElement('input');
+    methodInput.type = 'text';
+    methodInput.value = w.method || '';
+    methodInput.placeholder = '教學方式（如講授/實作）';
+    methodInput.className = 'col-span-6 sm:col-span-3 sm:order-3 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder';
+    methodInput.addEventListener('input', e => {
+      teacherState.draftWeeklyPlan[idx].method = e.target.value;
+    });
+
+    const delBtn = createTsEl('button', 'col-span-2 sm:col-span-1 sm:order-4 text-center text-burgundyAlert hover:bg-burgundyAlert/10 py-1.5 rounded whitespace-nowrap', '刪除');
+    delBtn.type = 'button';
+    delBtn.addEventListener('click', () => tsRemoveWeekRow(idx));
+
+    const topicInput = document.createElement('input');
+    topicInput.type = 'text';
+    topicInput.value = w.topic || '';
+    topicInput.placeholder = '教學主題與單元內容';
+    topicInput.className = 'col-span-12 sm:col-span-5 sm:order-2 p-2 rounded-lg bg-estateIvory dark:bg-darkBg border border-hairline dark:border-darkBorder';
+    topicInput.addEventListener('input', e => {
+      teacherState.draftWeeklyPlan[idx].topic = e.target.value;
+    });
+
+    row.append(weekInput, methodInput, delBtn, topicInput);
+    el.appendChild(row);
+  });
 }
 
 function renderTsGradingList() {
   const el = document.getElementById('tsGradingList');
   if (!el) return;
-  el.innerHTML = teacherState.draftGrading.map((g, idx) => `
-    <div class="p-3 sm:p-0 bg-white/60 sm:bg-transparent dark:bg-darkBg/40 sm:dark:bg-transparent border sm:border-0 border-hairline dark:border-darkBorder rounded-xl sm:rounded-none grid grid-cols-12 gap-2 items-center">
-      <input type="text" value="${(g.item || '').replace(/"/g, '&quot;')}" oninput="teacherState.draftGrading[${idx}].item = this.value"
-        placeholder="評分項目（如期中考）" class="col-span-8 sm:col-span-4 p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-      <div class="col-span-4 sm:col-span-2 flex items-center gap-1">
-        <input type="number" min="0" max="100" value="${Number(g.percentage || 0)}" oninput="teacherState.draftGrading[${idx}].percentage = Number(this.value); updateTsGradingValidation();"
-          class="w-full min-w-[52px] p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder font-mono text-center sm:text-right" />
-        <span class="shrink-0">%</span>
-      </div>
-      <input type="text" value="${(g.note || '').replace(/"/g, '&quot;')}" oninput="teacherState.draftGrading[${idx}].note = this.value"
-        placeholder="評分標準說明" class="col-span-10 sm:col-span-5 p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder" />
-      <button type="button" onclick="tsRemoveGradingRow(${idx})" class="col-span-2 sm:col-span-1 text-center text-burgundyAlert hover:bg-burgundyAlert/10 py-1.5 rounded whitespace-nowrap">刪除</button>
-    </div>
-  `).join('');
+  el.replaceChildren();
+
+  teacherState.draftGrading.forEach((g, idx) => {
+    const row = createTsEl('div', 'p-3 sm:p-0 bg-white/60 sm:bg-transparent dark:bg-darkBg/40 sm:dark:bg-transparent border sm:border-0 border-hairline dark:border-darkBorder rounded-xl sm:rounded-none grid grid-cols-12 gap-2 items-center');
+
+    const itemInput = document.createElement('input');
+    itemInput.type = 'text';
+    itemInput.value = g.item || '';
+    itemInput.placeholder = '評分項目（如期中考）';
+    itemInput.className = 'col-span-8 sm:col-span-4 p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder';
+    itemInput.addEventListener('input', e => {
+      teacherState.draftGrading[idx].item = e.target.value;
+    });
+
+    const pctWrap = createTsEl('div', 'col-span-4 sm:col-span-2 flex items-center gap-1');
+    const pctInput = document.createElement('input');
+    pctInput.type = 'number';
+    pctInput.min = '0';
+    pctInput.max = '100';
+    pctInput.value = Number(g.percentage || 0);
+    pctInput.className = 'w-full min-w-[52px] p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder font-mono text-center sm:text-right';
+    pctInput.addEventListener('input', e => {
+      teacherState.draftGrading[idx].percentage = Number(e.target.value);
+      updateTsGradingValidation();
+    });
+    pctWrap.append(pctInput, createTsEl('span', 'shrink-0', '%'));
+
+    const noteInput = document.createElement('input');
+    noteInput.type = 'text';
+    noteInput.value = g.note || '';
+    noteInput.placeholder = '評分標準說明';
+    noteInput.className = 'col-span-10 sm:col-span-5 p-2 rounded-lg bg-white dark:bg-darkBg border border-hairline dark:border-darkBorder';
+    noteInput.addEventListener('input', e => {
+      teacherState.draftGrading[idx].note = e.target.value;
+    });
+
+    const delBtn = createTsEl('button', 'col-span-2 sm:col-span-1 text-center text-burgundyAlert hover:bg-burgundyAlert/10 py-1.5 rounded whitespace-nowrap', '刪除');
+    delBtn.type = 'button';
+    delBtn.addEventListener('click', () => tsRemoveGradingRow(idx));
+
+    row.append(itemInput, pctWrap, noteInput, delBtn);
+    el.appendChild(row);
+  });
 }
 
 function updateTsGradingValidation() {
@@ -488,11 +624,24 @@ function updateTsGradingValidation() {
   const saveBtn = document.getElementById('tsSaveBtn');
   if (!hint || !saveBtn) return;
 
+  hint.replaceChildren();
   if (Math.abs(total - 100) < 0.01) {
-    hint.innerHTML = `<span class="text-botanicalSage">✓ 目前配分總計：<strong>${total}%</strong>（符合 100% 規範，可儲存）</span>`;
+    const span = createTsEl('span', 'text-botanicalSage');
+    span.append(
+      document.createTextNode('✓ 目前配分總計：'),
+      createTsEl('strong', '', `${total}%`),
+      document.createTextNode('（符合 100% 規範，可儲存）')
+    );
+    hint.appendChild(span);
     saveBtn.disabled = false;
   } else {
-    hint.innerHTML = `<span class="text-burgundyAlert">⚠ 目前配分總計：<strong>${total}%</strong>（尚差 ${100 - total}%，須等於 100% 才能儲存）</span>`;
+    const span = createTsEl('span', 'text-burgundyAlert');
+    span.append(
+      document.createTextNode('⚠ 目前配分總計：'),
+      createTsEl('strong', '', `${total}%`),
+      document.createTextNode(`（尚差 ${100 - total}%，須等於 100% 才能儲存）`)
+    );
+    hint.appendChild(span);
     saveBtn.disabled = true;
   }
 }
