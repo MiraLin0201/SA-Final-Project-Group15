@@ -695,11 +695,16 @@ function renderMyFavoritesView(container) {
     .map(id => COURSES_DATA.find(c => String(c.id) === String(id)))
     .filter(Boolean);
 
-  document.getElementById('resultCounter').innerHTML =
-    `我的收藏共 <strong class="font-garamond text-base font-bold">${favCourses.length}</strong> 門課程`;
+  const resultCounter = document.getElementById('resultCounter');
+  resultCounter.textContent = '我的收藏共 ';
+  const countStrong = document.createElement('strong');
+  countStrong.className = 'font-garamond text-base font-bold';
+  countStrong.textContent = favCourses.length;
+  resultCounter.appendChild(countStrong);
+  resultCounter.appendChild(document.createTextNode(' 門課程'));
 
   if (!state.currentUser) {
-    container.innerHTML = `
+    container.innerHTML = DOMPurify.sanitize(`
       <div class="bg-white dark:bg-darkCard rounded-2xl border border-antiqueGold/40 p-10 text-center space-y-4 shadow-sm">
         <div class="w-12 h-12 rounded-full bg-champagneCream dark:bg-darkSurface border border-antiqueGold/40 mx-auto flex items-center justify-center text-antiqueGold">
           <i data-lucide="user-check" class="w-6 h-6"></i>
@@ -717,13 +722,14 @@ function renderMyFavoritesView(container) {
           </button>
         </div>
       </div>
-    `;
+    `, { ADD_ATTR: ['onclick'] });
     if (window.lucide) lucide.createIcons({ root: container });
     return;
   }
 
   if (favCourses.length === 0) {
-    container.innerHTML = `
+    container.innerHTML = DOMPurify.sanitize(`
+
       <div class="bg-white dark:bg-darkCard rounded-2xl border border-hairline dark:border-darkBorder p-10 text-center space-y-4 shadow-sm">
         <div class="w-12 h-12 rounded-full bg-champagneCream dark:bg-darkSurface border border-antiqueGold/40 mx-auto flex items-center justify-center text-antiqueGold">
           <i data-lucide="bookmark" class="w-6 h-6"></i>
@@ -738,12 +744,12 @@ function renderMyFavoritesView(container) {
           </button>
         </div>
       </div>
-    `;
+    `, { ADD_ATTR: ['onclick'] });
     if (window.lucide) lucide.createIcons({ root: container });
     return;
   }
 
-  container.innerHTML = `
+  container.innerHTML = DOMPurify.sanitize(`
     <div class="space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-champagneCream/70 dark:bg-darkCard border border-antiqueGold/30 text-xs">
         <div class="flex items-center gap-2">
@@ -863,7 +869,7 @@ function renderMyFavoritesView(container) {
         }).join('')}
       </div>
     </div>
-  `;
+  `, { ADD_ATTR: ['onclick'] });
 
   if (window.lucide) lucide.createIcons({ root: container });
 }

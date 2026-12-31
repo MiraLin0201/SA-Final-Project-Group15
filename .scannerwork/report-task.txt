@@ -1,6 +1,0 @@
-projectKey=SA-Final-Project-Group15
-serverUrl=http://localhost:9000
-serverVersion=26.12.0.136340
-dashboardUrl=http://localhost:9000/dashboard?id=SA-Final-Project-Group15
-ceTaskId=68bd53cf-dfd0-4f0e-80f2-9b3b1ec87ed4
-ceTaskUrl=http://localhost:9000/api/ce/task?id=68bd53cf-dfd0-4f0e-80f2-9b3b1ec87ed4
